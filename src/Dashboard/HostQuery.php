@@ -504,7 +504,8 @@ final class HostQuery
             $r['tcp_dynamic_ports'] = array_values(array_filter(self::jsonArray($r['tcp_dynamic_ports']), 'is_int'));
             $sql[] = $r;
         }
-        $apps = $q('SELECT product, version, version_source, detected_by, service_name, registry_key, install_path, list_source
+        $apps = $q('SELECT product, version, version_source, detected_by, service_name, registry_key, install_path, list_source,
+                           JSON_VALUE(extra, \'$.replaces_builtin\') AS replaces_builtin
                       FROM inv_server_apps WHERE host_pk = ? AND ts BETWEEN ? AND ? ORDER BY product LIMIT 200');
         return ['iis' => $iis[0] ?? null, 'sites' => $sites, 'pools' => $pools, 'sql' => $sql, 'apps' => $apps];
     }

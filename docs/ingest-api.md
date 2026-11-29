@@ -2,7 +2,7 @@
 
 **Status: approved (v1), 2026-11-13, at the milestone 1 review.** Nothing here is built yet. Agent milestone 5c (collector transport) is built against this document. Changes from here on are recorded as decisions (M-xxx) and keep `/api/v1`; a breaking change needs `/api/v2`.
 
-**v1.1, 2026-11-27 (M-063): detail only, nothing changes meaning.** From the agent's approved 5c plan (agent PD-67, D-087, D-088): a batch that keeps getting an answer retrying can't fix is split down to single lines, and a single line that still fails goes to the agent's `undeliverable` file (§8.1 rule 7); the heartbeat reports it (§4, `queue.undeliverable_records`, `queue.undeliverable_bytes`); `coverage_gap` gains the reason `undeliverable` (§9). Everything a v1 agent sends is still valid, and the URLs stay `/api/v1`.
+**v1.1, 2026-11-27 (M-063): detail only, nothing changes meaning.** From the agent's approved 5c plan (agent PD-67, D-087, D-088): a batch that keeps getting an answer retrying can't fix is split down to single lines, and a single line that still fails goes to the agent's `undeliverable` file (§8.1 rule 7); the heartbeat reports it (§4, `queue.undeliverable_records`, `queue.undeliverable_bytes`); `coverage_gap` gains the reason `undeliverable` (§9). Everything a v1 agent sends is still valid, and the URLs stay `/api/v1`. **v1.1 clarification, 2026-11-29 (M-072, agent PD-69, D-089):** a pushed detection entry with a built-in product's name replaces that built-in entry, and its records carry `replaces_builtin` (§5.1).
 
 **v1.2, 2026-11-28 (M-071): detail only.** What the CRL of §2.4 step 3 lists (revoked certificates and the certificates of revoked agents, M-068) and what the agent sees when Apache refuses a certificate on it: a TLS alert, not 403 (§8.3). The agent's action in that case is the mothership's proposal, to confirm with the agent PM (MPD-45).
 
@@ -320,6 +320,10 @@ Each heartbeat updates the agent's check-in time, version and IP (MS-ING-08) and
 - **At least one** of `services` or `registry_keys` is needed. At most 100 entries and 64 KB for the whole list.
 - **The dashboard refuses to save** a list that fails any rule, and the config endpoint re-checks before serving. An entry that fails is left out and logged, never served.
 - **`replace_builtin: false`** (the default) adds the pushed entries to the agent's built-in list (MySQL, PostgreSQL, Apache HTTP Server, nginx, Apache Tomcat, Exchange). Records from pushed entries carry `list_source: "mothership"`.
+- **v1.1 clarification (M-072, agent PD-69, D-089): a pushed entry with a built-in product's name replaces that built-in entry.** The names are compared ignoring case. So that a bad pushed entry can't hide a product silently:
+  - its records carry `replaces_builtin` with the built-in product's name, as well as `list_source: "mothership"`. It is an optional field: the mothership keeps it in the record's `extra` column, and the host's Software tab shows "replaces the built-in entry …";
+  - the heartbeat's `health.detection_replaced_builtin` names every built-in product the pushed list replaced, all of them with `replace_builtin: true`. It is kept in the stored heartbeat (§4, `health` is open). A replaced product that is no longer found is then visible. (A health check on it can come with milestone 4.)
+  - Nothing else changes: the rules above apply to a replacing entry as to any other.
 
 ### 5.2 Example
 

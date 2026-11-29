@@ -100,6 +100,39 @@ final class IngestTest extends TestCase
         self::assertSame($before, $this->rows('net_flows') + $this->rows('executables') + $this->rows('coverage_gaps'));
     }
 
+    /** M-072: bin/agent.php show and tools/reconcile.php --agent read this. */
+    public function testAgentLedgerMatchesTheAnswers_MS_ING_04(): void
+    {
+        $records = $this->f->oneOfEach(microtime(true) - 5);
+        $first = $this->ingest($records);
+        $this->ingest($records);
+        $ts = microtime(true) - 4;
+        $unknown = $this->f->envelope('brand_new_type', ['x' => 1], $ts);
+        // The agent skipped three numbers (a crash after reserving, §3.6).
+        $next = $this->f->etwStatus($ts);
+        $skipped = $this->f->envelope('etw_status', $next['data'], $ts, $next['seq'] + 3);
+        $this->ingest([$unknown, $skipped]);
+
+        $ledger = new \Aio\Ingest\AgentLedger($this->pdo);
+        $t = $ledger->totals($this->a['agent_pk']);
+        $n = count($records);
+        self::assertSame(3, $t['requests']);
+        self::assertSame(3, $t['answered']);
+        self::assertSame(2 * $n + 2, $t['lines_received']);
+        self::assertSame($n + 1, $t['stored']);
+        self::assertSame($n, $t['duplicates']);
+        self::assertSame(1, $t['quarantined']);
+        self::assertSame(1, $t['quarantine_rows']);
+        self::assertSame($skipped['seq'], (int) $t['max_seq_held']);
+        self::assertSame($first->body['acked_seq'], $n, 'the factory numbers from 1');
+
+        $r = $ledger->seqs($this->a['agent_pk'], (int) $t['max_seq_held']);
+        $g = \Aio\Ingest\AgentLedger::gaps($r['bitmap'], (int) $t['max_seq_held']);
+        self::assertSame([[$next['seq'], $next['seq'] + 2]], $g['ranges'], 'only the skipped numbers are not held');
+        self::assertSame(3, $g['missing']);
+        self::assertArrayNotHasKey('process_command_lines', $r['rows'], 'MS-SEC-07');
+    }
+
     public function testBadLinesAreQuarantinedAndTheRestStored(): void
     {
         $ts = microtime(true) - 5;

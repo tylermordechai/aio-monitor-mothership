@@ -153,7 +153,8 @@ final class HostPageTest extends TestCase
                 'sites' => [['name' => 'Default Web Site', 'id' => 1, 'auto_start' => true, 'bindings' => [['protocol' => 'https', 'ip' => '*', 'port' => 443, 'host' => 'intranet'], ['protocol' => 'net.tcp', 'binding_information' => '808:*']], 'physical_path' => 'C:\\inetpub', 'app_pool' => 'DefaultAppPool', 'applications' => 2]],
                 'pools' => [['name' => 'DefaultAppPool', 'identity_type' => 'ApplicationPoolIdentity', 'account' => null, 'managed_runtime_version' => '', 'pipeline_mode' => 'Integrated', 'start_mode' => null, 'auto_start' => 1, 'app_name' => null, 'app_match_source' => null]],
                 'sql' => [['instance_name' => 'MSSQLSERVER', 'edition' => 'Standard', 'version' => '16.0', 'patch_level' => '16.0.4135.4', 'service_name' => 'MSSQLSERVER', 'service_account' => null, 'start_type' => 'auto', 'tcp_enabled' => 1, 'tcp_ports' => [1433], 'tcp_dynamic_ports' => [], 'app_name' => 'SQL', 'app_match_source' => 'sql_instance']],
-                'apps' => [['product' => 'Apache Tomcat', 'version' => null, 'version_source' => null, 'detected_by' => 'service', 'service_name' => 'Tomcat9', 'registry_key' => null, 'install_path' => null, 'list_source' => 'builtin']],
+                'apps' => [['product' => 'Apache Tomcat', 'version' => null, 'version_source' => null, 'detected_by' => 'service', 'service_name' => 'Tomcat9', 'registry_key' => null, 'install_path' => null, 'list_source' => 'builtin'],
+                    ['product' => 'MySQL', 'version' => '8.4', 'version_source' => 'registry', 'detected_by' => 'service', 'service_name' => 'MySQL84', 'registry_key' => null, 'install_path' => null, 'list_source' => 'mothership', 'replaces_builtin' => '<b>MySQL']],
             ]],
         };
     }
@@ -177,6 +178,7 @@ final class HostPageTest extends TestCase
         self::assertStringContainsString('c-guess', $this->render('connections', false), 'the live snapshot direction is a guess');
         self::assertStringContainsString('may be missing', $this->render('software', false), 'IIS read status shown');
         self::assertStringContainsString('applicationHost.config', $this->render('software', false));
+        self::assertStringContainsString('replaces the built-in entry &lt;b&gt;MySQL', $this->render('software', false), 'agent D-089, ingest-api.md 5.1');
         self::assertStringContainsString('incomplete sources', $this->render('inventory', false), 'a partial source is shown');
         self::assertStringContainsString('SeBackupPrivilege', $this->render('executables', false));
     }

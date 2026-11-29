@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-11-28
+Last updated: 2026-11-29
 
 Where the mothership stands. The spec is [mothership-plan.md](mothership-plan.md); decisions are in [decisions.md](decisions.md) (M-001 to M-058); open items are in [pending-decisions.md](pending-decisions.md) (MPD-35, MPD-37, MPD-38, MPD-39); working rules are in [../CLAUDE.md](../CLAUDE.md).
 
@@ -226,6 +226,11 @@ Server: `innodb_flush_log_at_trx_commit = 1`, buffer pool 3,072 MB, binlog off.
 | 9 | CRL (M-068, M-071) | `src/Pki/CrlBuilder.php`, `src/Pki/CrlTrigger.php`, `tools/jobs/crl-build.php`, `setup/templates/aio-crl.*`, `apache-aio-agent-crl.conf`, the 8443 vhost, `bin/agent.php`, `tools/enrol-check.php`, `public/dashboard/health.php` | MS-SEC-02, MS-SEC-08 | Built 2026-11-28; 154 unit tests on the PC (6 new in `CrlTest`, with a real CRL signed by a throwaway CA). Waiting for the VM run. Agent-side question MPD-45 |
 | 10 | Simulator enrols for real; gate (M-068) | `tools/dev-agents.php`, `bin/agent.php list` (state) | MS-ING-06, the gate | **Done** 2026-11-28: gate run PASS on the VM (report below) |
 
+**Requests from the agent's 5c work (M-072, 2026-11-29):** built, waiting for the VM run (09 runs the new integration test, 49 in all).
+- Contract v1.1 clarification (agent PD-69, D-089): a pushed detection entry with a built-in product's name replaces it; its records carry `replaces_builtin`, and the heartbeat lists the replaced products in `health.detection_replaced_builtin` (ingest-api.md §5.1). Kept as optional fields; the Software tab shows the marker.
+- `bin/agent.php show` prints `max_seq_held` and the lines received, stored, duplicate and quarantined; `tools/reconcile.php --agent=<ID> --expect-max-seq=N` checks a real agent seq by seq (`src/Ingest/AgentLedger.php`). 159 unit tests on the PC (5 new).
+- **For the agent's live gate:** `sudo php tools/reconcile.php --agent=389ee25a-f8c4-4626-8f68-599ac9995545 --expect-max-seq=5851`. Then the two test agents (`389ee25a-…` and `47847af1-…`) are to be revoked, as the agent PM asked.
+
 ## Milestone 5: dashboard core (signed off 2026-11-23, M-058)
 
 Plan approved 2026-11-22 with the owner's answers (M-053, M-054): Cytoscape.js for the map, admin includes analyst, no TOTP in this milestone (MPD-38, before the pilot), defaults 12 characters / 30 min idle / 12 h / stale after 5 min, `tools/users.php unlock`, 15 internal nodes plus "other internal".
@@ -284,7 +289,7 @@ Plan approved 2026-11-22 with the owner's answers (M-053, M-054): Cytoscape.js f
 - **The admin enrolment page and the revoke button** (M-070): tokens made (shown once, `no-store`), listed and cancelled; agents with their certificates; Revoke and Unrevoke on the host page with a reason; admins only, CSRF, audited with the user's ID and address; writes through a fifth database user, `aio_admin`, with column grants.
 - **The CRL** (M-071): every revoked certificate and every certificate of a revoked agent (the owner's rule, M-068); built by a root job, verified and compared with the database before it is used; daily and within seconds of every revocation or unrevocation; valid 30 days *(confirm)*; warnings 7 days before expiry and on a failed build; Apache on 8443 refuses a listed certificate in the TLS handshake.
 
-**How to run and test it:** `docs/setup.md`, "Step 11: enrolment" (`setup/11-enrolment.sh`: about 85 checks after steps 7 and 9, including the CRL and a live enrolment, renewal, config, revoke and unrevoke, both through the database check and through the CRL, and the silent flag over 8443) and "The milestone 3 gate run". Unit tests: `php vendor/bin/phpunit --testsuite unit` (154, also on the PC). Integration tests in `setup/09-app.sh` on the VM (48 after step 7). The admin pages: `/admin/enrolment` and a host page, signed in as an admin.
+**How to run and test it:** `docs/setup.md`, "Step 11: enrolment" (`setup/11-enrolment.sh`: about 85 checks after steps 7 and 9, including the CRL and a live enrolment, renewal, config, revoke and unrevoke, both through the database check and through the CRL, and the silent flag over 8443) and "The milestone 3 gate run". Unit tests: `php vendor/bin/phpunit --testsuite unit` (154, also on the PC). Integration tests in `setup/09-app.sh` on the VM (48 after step 7, 49 with M-072). The admin pages: `/admin/enrolment` and a host page, signed in as an admin.
 
 **Results:**
 - 11 passed 18, 32, 43, 50 of 50 with output pasted (steps 1 to 4), then 54, 59 and 63 checks as reported by the owner (steps 5, 6 and 8; output not pasted). 09 passed with 34 integration tests (pasted), then 37, 39 and 41 as reported.

@@ -142,7 +142,7 @@ $ports = static fn (array $p): string => $p === [] ? '-' : implode(', ', $p);
       <tr>
         <td><?= $e($a['product']) ?></td>
         <td><?= $e($a['version'] ?? 'unknown') ?><?= $a['version_source'] ? '<br><span class="muted small">from ' . $e(str_replace('_', ' ', $a['version_source'])) . '</span>' : '' ?></td>
-        <td><?= $e($a['detected_by'] ?? '-') ?><?= $a['list_source'] ? '<br><span class="muted small">' . $e($a['list_source']) . ' list</span>' : '' ?></td>
+        <td><?= $e($a['detected_by'] ?? '-') ?><?= $a['list_source'] ? '<br><span class="muted small">' . $e($a['list_source']) . ' list</span>' : '' ?><?= ($a['replaces_builtin'] ?? null) ? '<br><span class="muted small">replaces the built-in entry ' . $e($a['replaces_builtin']) . '</span>' : '' ?></td>
         <td class="path small"><?= $e($a['service_name'] ?? $a['registry_key'] ?? '-') ?></td>
         <td class="path small"><?= $e($a['install_path'] ?? '-') ?></td>
       </tr>

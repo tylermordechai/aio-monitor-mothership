@@ -17,6 +17,10 @@
  *   themselves work again, and it sends what it kept.
  * - revoke-cert: one certificate, for good; the agent can go on with another.
  *
+ * show also prints what the mothership holds for the agent (M-072):
+ * max_seq_held, and the lines stored, duplicate and quarantined, summed from
+ * the answers it sent; tools/reconcile.php --agent=<ID> checks seq by seq.
+ *
  * Every change needs a reason and is written to audit_log as "cli:<your
  * login>" (MS-SEC-08). Runs as root to read the aio_maint credentials (M-036).
  *
@@ -34,6 +38,7 @@ use Aio\Config;
 use Aio\Dashboard\AgentStatus;
 use Aio\Db;
 use Aio\Enrol\AgentAdmin;
+use Aio\Ingest\AgentLedger;
 
 $args = array_slice($argv, 1);
 $cmd = array_shift($args) ?? '';
@@ -117,6 +122,22 @@ try {
             foreach ($d['certificates'] as $c) {
                 printf("  %-32s %-10s %-6s issued %s, expires %s%s\n", $c['serial_hex'], $c['status'], $c['issued_via'], substr((string) $c['issued_at'], 0, 19), substr((string) $c['not_after'], 0, 19), $c['revoke_reason'] !== null ? " ({$c['revoke_reason']})" : '');
             }
+            // M-072: what the mothership holds, for the agent's own "0 lost" check.
+            $t = (new AgentLedger($pdo))->totals((int) $a['id']);
+            $n = static fn ($v): string => $v === null ? '-' : number_format((int) $v);
+            echo "\nIngest (from the answers the mothership sent, ingest_batches):\n"
+                . '  max_seq_held          ' . $n($t['max_seq_held']) . "   (the highest seq stored; the agent's last stored seq should match)\n"
+                . '  requests              ' . $n($t['requests']) . ', ' . $n($t['answered']) . " answered 200\n"
+                . '  lines received        ' . $n($t['lines_received']) . "\n"
+                . '  lines stored          ' . $n($t['stored']) . "\n"
+                . '  duplicates            ' . $n($t['duplicates']) . "\n"
+                . '  quarantined           ' . $n($t['quarantined']) . ' (' . $n($t['quarantine_rows']) . " held in quarantine now)\n"
+                . '  first request, last   ' . substr((string) ($t['first_request_at'] ?? '-'), 0, 19) . ', ' . substr((string) ($t['last_ingest_at'] ?? '-'), 0, 19) . " UTC\n"
+                . ($t['seq_regression_at'] !== null ? "  seq rollback seen     {$t['seq_regression_at']} (ingest-api.md §3.6)\n" : '')
+                . "Last heartbeat " . substr((string) ($t['last_heartbeat_at'] ?? 'never'), 0, 19) . ': acked seq ' . $n($t['heartbeat_acked_seq'])
+                . ', queued ' . $n($t['queue_records']) . ', dropped ' . $n($t['queue_dropped_records'])
+                . ', undeliverable ' . $n($t['queue_undeliverable_records']) . "\n"
+                . "Seq by seq: sudo php tools/reconcile.php --agent={$a['agent_id']}\n";
             break;
 
         case 'revoke':
