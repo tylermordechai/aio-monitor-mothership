@@ -123,6 +123,7 @@ final class IngestTest extends TestCase
         self::assertSame($n, $t['duplicates']);
         self::assertSame(1, $t['quarantined']);
         self::assertSame(1, $t['quarantine_rows']);
+        self::assertNotNull($t['first_request_at'], 'show prints it');
         self::assertSame($skipped['seq'], (int) $t['max_seq_held']);
         self::assertSame($first->body['acked_seq'], $n, 'the factory numbers from 1');
 

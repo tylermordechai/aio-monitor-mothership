@@ -68,9 +68,10 @@ final class AgentLedger
         $q = $this->pdo->prepare('SELECT COUNT(*) FROM quarantine WHERE agent_pk = ?');
         $q->execute([$agentPk]);
         $acked = $h->fetchColumn();
-        return $row + array_map('intval', array_diff_key($b->fetch() ?: [], ['first_request_at' => 1]))
+        $sums = $b->fetch() ?: [];
+        return $row + array_map('intval', array_diff_key($sums, ['first_request_at' => 1]))
             + [
-                'first_request_at' => null,
+                'first_request_at' => $sums['first_request_at'] ?? null,
                 'heartbeat_acked_seq' => $acked === false || $acked === null ? null : (int) $acked,
                 'quarantine_rows' => (int) $q->fetchColumn(),
             ];
