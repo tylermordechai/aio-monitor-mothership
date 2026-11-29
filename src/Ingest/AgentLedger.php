@@ -118,8 +118,8 @@ final class AgentLedger
         $bitmap = str_repeat("\0", intdiv($maxSeq, 8) + 1);
         $rows = [];
         $tables = self::seqTables() + ['quarantine' => ['seq']];
-        $buffered = $this->pdo->getAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY);
-        $this->pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+        $buffered = $this->pdo->getAttribute(\Pdo\Mysql::ATTR_USE_BUFFERED_QUERY);
+        $this->pdo->setAttribute(\Pdo\Mysql::ATTR_USE_BUFFERED_QUERY, false);
         try {
             foreach ($tables as $t => $cols) {
                 $n = 0;
@@ -141,7 +141,7 @@ final class AgentLedger
                 }
             }
         } finally {
-            $this->pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, $buffered);
+            $this->pdo->setAttribute(\Pdo\Mysql::ATTR_USE_BUFFERED_QUERY, $buffered);
         }
         return ['bitmap' => $bitmap, 'rows' => $rows];
     }

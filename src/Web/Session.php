@@ -52,8 +52,12 @@ final class Session
                 throw new \RuntimeException("session setting $k is not $want");
             }
         }
-        session_name(self::COOKIE);
-        session_start();
+        // Already active (a second Session object in one process, as in the
+        // tests): renaming or restarting it would warn and change nothing.
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_name(self::COOKIE);
+            session_start();
+        }
         $this->started = true;
     }
 

@@ -48,6 +48,10 @@ final class AdminPagesTest extends TestCase
         $this->pdo->prepare("INSERT INTO users (username, role, auth_source, password_hash, created_at) VALUES (?, ?, 'local', 'x', ?)")
             ->execute([$name, $role, Time::nowDb()]);
         $id = (int) $this->pdo->lastInsertId();
+        // Start the session first: a first session_start() in this process
+        // would load the empty stored session over $_SESSION, so the first
+        // test of the run looked signed out (303 instead of 403).
+        (new Session(1800, 43_200))->start();
         $_SESSION = ['uid' => $id, 'created' => time(), 'last' => time(), 'csrf' => self::CSRF];
         return ['id' => $id, 'name' => $name];
     }
