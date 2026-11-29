@@ -191,6 +191,48 @@ final class IngestTest extends TestCase
         self::assertSame('ok', $this->pdo->query('SELECT hash_status FROM executables WHERE agent_pk = ' . $this->a['agent_pk'])->fetchColumn());
     }
 
+    /**
+     * M-073: a reinstall gives a new agent ID whose seq starts at 1 again
+     * (§3.6). Its records must update the host's executable rows by time,
+     * and every record must keep its own (agent, seq, ts) sighting.
+     */
+    public function testASecondAgentOnTheHostUpdatesExecutablesByTime_MS_ING_04(): void
+    {
+        $ts = microtime(true) - 120;
+        $fa = new RecordFactory($this->a['agent_id'], $this->a['host_guid'], $this->a['hostname'], 5000);
+        $b = TestDb::agent($this->pdo, 'unused', $this->a);
+        $fb = new RecordFactory($b['agent_id'], $b['host_guid'], $b['hostname']);
+
+        $old = $fa->executable($ts, 1, 'access_denied');            // agent A, seq 5000
+        self::assertSame(1, $this->ingest([$old])->body['stored']);
+        $new = $fb->executable($ts + 60, 1, 'ok');                    // agent B, seq 1, later
+        self::assertSame(1, $this->ingest([$new], $b['cert'])->body['stored']);
+        $row = $this->pdo->query('SELECT id, agent_pk, hash_status, first_seq, last_seq FROM executables WHERE host_pk = ' . $this->a['host_pk'])->fetchAll();
+        self::assertCount(1, $row, 'still one row per host and file version');
+        self::assertSame($b['agent_pk'], (int) $row[0]['agent_pk'], 'the later record takes the row over although its seq is lower');
+        self::assertSame('ok', $row[0]['hash_status']);
+        self::assertSame([1, 1], [(int) $row[0]['first_seq'], (int) $row[0]['last_seq']], "the row's seqs are its agent's own");
+
+        $late = $fa->executable($ts + 30, 1, 'access_denied');      // agent A, seq 5001, earlier than B's
+        self::assertSame(1, $this->ingest([$late])->body['stored'], 'a new record, so stored as a sighting');
+        $now = $this->pdo->query('SELECT agent_pk, hash_status FROM executables WHERE id = ' . (int) $row[0]['id'])->fetch();
+        self::assertSame([$b['agent_pk'], 'ok'], [(int) $now['agent_pk'], $now['hash_status']], 'an older record from another agent changes nothing');
+
+        self::assertSame(1, $this->ingest([$new], $b['cert'])->body['duplicates'], 'a resend is a duplicate on the sighting key');
+        $s = $this->pdo->query('SELECT agent_pk, seq, executable_id FROM executable_sightings WHERE host_pk = ' . $this->a['host_pk'] . ' ORDER BY agent_pk, seq')->fetchAll();
+        self::assertSame(
+            [[$this->a['agent_pk'], 5000], [$this->a['agent_pk'], 5001], [$b['agent_pk'], 1]],
+            array_map(static fn (array $r): array => [(int) $r['agent_pk'], (int) $r['seq']], $s),
+        );
+        self::assertSame([(int) $row[0]['id']], array_values(array_unique(array_map('intval', array_column($s, 'executable_id')))));
+
+        $ledger = new \Aio\Ingest\AgentLedger($this->pdo);
+        foreach ([[$b['agent_pk'], 1], [$this->a['agent_pk'], 5001]] as [$pk, $max]) {
+            $g = \Aio\Ingest\AgentLedger::gaps($ledger->seqs($pk, $max)['bitmap'], $max);
+            self::assertSame($pk === $b['agent_pk'] ? 0 : 4999, $g['missing'], 'every executable record found by its own agent and seq');
+        }
+    }
+
     public function testCoverageGapOpenAndCloseLandOnOneRow(): void
     {
         $start = microtime(true) - 300;

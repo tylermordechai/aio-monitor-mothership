@@ -51,19 +51,26 @@ final class TestDb
     }
 
     /**
-     * A host, an agent and a registered certificate (CN = agent ID).
+     * A host, an agent and a registered certificate (CN = agent ID). With
+     * $sameHostAs (another agent() result), a second agent on that host, as
+     * after a reinstall (ingest-api.md §3.6, M-073).
      *
+     * @param array{host_pk: int, host_guid: string, hostname: string}|null $sameHostAs
      * @return array{agent_pk: int, agent_id: string, host_pk: int, host_guid: string, hostname: string, cert: string}
      */
-    public static function agent(PDO $pdo, string $hostname = 'SIM-T'): array
+    public static function agent(PDO $pdo, string $hostname = 'SIM-T', ?array $sameHostAs = null): array
     {
         $agentId = Uuid::v4();
-        $guid = Uuid::v4();
         $now = Time::nowDb();
-        $pdo->prepare('INSERT INTO hosts (machine_guid, hostname, group_id, first_seen) SELECT ?, ?, id, ? FROM host_groups WHERE name = \'default\'')
-            ->execute([$guid, $hostname, $now]);
-        $hostPk = (int) $pdo->lastInsertId();
-        $pdo->prepare('INSERT INTO host_names (host_pk, hostname, first_seen, last_seen) VALUES (?, ?, ?, ?)')->execute([$hostPk, $hostname, $now, $now]);
+        if ($sameHostAs !== null) {
+            [$hostPk, $guid, $hostname] = [$sameHostAs['host_pk'], $sameHostAs['host_guid'], $sameHostAs['hostname']];
+        } else {
+            $guid = Uuid::v4();
+            $pdo->prepare('INSERT INTO hosts (machine_guid, hostname, group_id, first_seen) SELECT ?, ?, id, ? FROM host_groups WHERE name = \'default\'')
+                ->execute([$guid, $hostname, $now]);
+            $hostPk = (int) $pdo->lastInsertId();
+            $pdo->prepare('INSERT INTO host_names (host_pk, hostname, first_seen, last_seen) VALUES (?, ?, ?, ?)')->execute([$hostPk, $hostname, $now, $now]);
+        }
         $pdo->prepare('INSERT INTO agents (agent_id, host_pk, enrolled_at) VALUES (?, ?, ?)')->execute([$agentId, $hostPk, $now]);
         $agentPk = (int) $pdo->lastInsertId();
         $cert = self::selfSignedCert($agentId);

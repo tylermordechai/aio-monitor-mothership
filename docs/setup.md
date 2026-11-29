@@ -242,7 +242,8 @@ cd /opt/aio-mothership
 sudo php tools/dev-agents.php create 10                      # 10 simulated hosts, SIM-0001..
 sudo php tools/simulator/simulate.php --agents=10 --duration=120 --faults
 sudo php tools/reconcile.php                                 # RESULT: 0 LOST
-sudo php tools/reconcile.php --agent=<ID> --expect-max-seq=N # a real agent (M-072): N from the agent's side
+sudo php tools/reconcile.php --agent=<ID> --expect-max-seq=N # a real agent (M-072): N from the agent's side;
+                                                             # executable records before migration 0007 show as not held (M-073)
 sudo php tools/measure.php latency                           # server-side times for the last run
 sudo php tools/measure.php size                              # MB per host per day (MS-DAT-06)
 sudo php tools/dev-agents.php delete                         # removes every simulator row and file

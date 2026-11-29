@@ -229,7 +229,8 @@ Server: `innodb_flush_log_at_trx_commit = 1`, buffer pool 3,072 MB, binlog off.
 **Requests from the agent's 5c work (M-072, 2026-11-29):** built, waiting for the VM run (09 runs the new integration test, 49 in all).
 - Contract v1.1 clarification (agent PD-69, D-089): a pushed detection entry with a built-in product's name replaces it; its records carry `replaces_builtin`, and the heartbeat lists the replaced products in `health.detection_replaced_builtin` (ingest-api.md §5.1). Kept as optional fields; the Software tab shows the marker.
 - `bin/agent.php show` prints `max_seq_held` and the lines received, stored, duplicate and quarantined; `tools/reconcile.php --agent=<ID> --expect-max-seq=N` checks a real agent seq by seq (`src/Ingest/AgentLedger.php`). 159 unit tests on the PC (5 new).
-- **For the agent's live gate:** `sudo php tools/reconcile.php --agent=389ee25a-f8c4-4626-8f68-599ac9995545 --expect-max-seq=5851`. Then the two test agents (`389ee25a-…` and `47847af1-…`) are to be revoked, as the agent PM asked.
+- **The agent's live gate, checked on the VM 2026-11-29:** `max_seq_held` 5,851 as the agent expected; 15 requests, all 200; 5,851 lines stored, 0 duplicates, 0 quarantined; nothing queued, dropped or undeliverable. **No loss.** The reconcile said CHECK, 1,286 seqs with no row: they were executable records that landed in another agent's rows on the same laptop (M-073). Both test agents are revoked; `c4523db7-…` stays (owner).
+- **M-073 (owner's choice: a sightings table):** migration 0007 `executable_sightings`, and executables updated by time across agents. Built, waiting for the VM run (06, then 09: 50 integration tests).
 
 ## Milestone 5: dashboard core (signed off 2026-11-23, M-058)
 

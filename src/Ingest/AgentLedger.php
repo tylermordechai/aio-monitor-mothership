@@ -19,9 +19,11 @@ use PDO;
  *   read table by table so a long run shows progress (M-069).
  *
  * A seq that isn't held is not always a loss: the agent skips numbers after a
- * crash (it reserves ranges, ingest-api.md §3.6), and executables and
- * coverage_gaps keep one row per natural key with only its first and last seq
- * (M-014, M-015), so the seqs of the records merged in between have no row.
+ * crash (it reserves ranges, ingest-api.md §3.6), and coverage_gaps keeps one
+ * row per gap with only its first and last seq (M-015), so a record merged in
+ * between has no row. Executable records are read from executable_sightings,
+ * one row per record (M-073), not from executables, whose row may belong to
+ * another agent on the host.
  * process_command_lines is never read here (MS-SEC-07): process_events holds
  * the same seqs.
  */
@@ -31,10 +33,10 @@ final class AgentLedger
     public const MAX_BITMAP_SEQ = 400_000_000;
 
     /** Tables whose rows keep the seq range of several records. */
-    private const MERGED = ['executables', 'coverage_gaps'];
+    private const MERGED = ['coverage_gaps'];
 
-    /** Tables never read: sensitive (MS-SEC-07), or not records. */
-    private const SKIP = ['process_command_lines', 'ingest_batches', 'agent_heartbeats'];
+    /** Tables never read: sensitive (MS-SEC-07), not records, or merged across agents (executables, M-073). */
+    private const SKIP = ['process_command_lines', 'ingest_batches', 'agent_heartbeats', 'executables'];
 
     public function __construct(private readonly PDO $pdo)
     {

@@ -571,7 +571,7 @@ The tables are in `db/migrations/0001_initial.sql`. "Required" means a line with
 | `coverage_gap` | `coverage_gaps` | `reason`, `start` | Written at open and again at close (D-017). v1.1: `reason` may be `undeliverable` (§8.1 rule 7); any reason is stored as sent |
 | `process_start`, `process_snapshot` | `process_events` (+ `process_command_lines`) | `pid` | Command line stored apart (M-011) |
 | `process_stop` | `process_events` | `pid`, `exit_time` | |
-| `executable` | `executables` | `path`, `size`, `mod_time`, `hash_status` | One row per host and file version (M-014) |
+| `executable` | `executables` | `path`, `size`, `mod_time`, `hash_status` | One row per host and file version (M-014); one `executable_sightings` row per record, and "newer" by time across agents (M-073, no change for the agent) |
 | `agent_start` | `agent_lifecycle` | `mode`, `pid`, `previous_exit` | |
 | `agent_stop` | `agent_lifecycle` | `reason` | |
 | `inventory_snapshot` | `inventory_snapshots` | `snapshot_id`, `event`, `reason` | |

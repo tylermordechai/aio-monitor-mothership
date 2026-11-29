@@ -241,6 +241,10 @@ final class SimAgent
                     $this->expectRows['quarantine'] = ($this->expectRows['quarantine'] ?? 0) + 1;
                     continue;
                 }
+                if ($l['kind'] === 'executable') {
+                    // M-073: every executable record is a sighting row.
+                    $this->expectRows['executable_sightings'] = ($this->expectRows['executable_sightings'] ?? 0) + 1;
+                }
                 if ($l['ident'] !== '') {
                     if (isset($this->idents[$l['ident']])) {
                         continue;

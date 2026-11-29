@@ -58,7 +58,8 @@ final class AgentLedgerTest extends TestCase
     {
         $t = AgentLedger::seqTables();
         self::assertArrayNotHasKey('process_command_lines', $t);
-        self::assertSame(['first_seq', 'last_seq'], $t['executables']);
+        self::assertArrayNotHasKey('executables', $t, 'its rows may belong to another agent (M-073)');
+        self::assertSame(['seq'], $t['executable_sightings']);
         self::assertSame(['first_seq', 'last_seq'], $t['coverage_gaps']);
         self::assertSame(['seq'], $t['net_flows']);
         self::assertSame(['seq'], $t['quarantine']);

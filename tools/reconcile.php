@@ -24,7 +24,7 @@
  * RESULT: 0 LOST when max_seq_held is at least the expected figure and every
  * seq is held; LOST when max_seq_held is lower; CHECK when seqs are not held,
  * since a missing seq can also be one the agent skipped, or a record merged
- * into an executables or coverage_gaps row.
+ * into a coverage_gaps row (executable records each have a sighting, M-073).
  */
 
 declare(strict_types=1);
@@ -166,8 +166,9 @@ function realAgent(PDO $pdo, string $agentId, ?string $expect): int
                 echo '  not held: ' . AgentLedger::rangeText($g['ranges']) . (count($g['ranges']) >= 20 ? ', ...' : '') . "\n"
                     . "  A seq not held is lost only if the agent sent it and got it acknowledged. It is not a loss\n"
                     . "  when the agent skipped it (after a crash it skips the rest of a reserved range), or when it\n"
-                    . "  was an executable or coverage_gap record merged into an earlier one (those rows keep only\n"
-                    . "  the first and last seq). Compare with the agent's own figures for these seqs.\n";
+                    . "  was a coverage_gap record merged between a gap's first and last (those rows keep only the\n"
+                    . "  first and last seq). Executable records stored before migration 0007 have no sighting, so\n"
+                    . "  they show here too (M-073). Compare with the agent's own figures for these seqs.\n";
             }
         } catch (\RangeException $e) {
             echo $e->getMessage() . "; the seq-by-seq check is skipped\n";

@@ -15,9 +15,12 @@ use PDOStatement;
  *   resent line is dropped and counted as a duplicate (M-005). Any warning
  *   other than a duplicate key fails the batch, so IGNORE can never hide a
  *   truncation or a bad value.
- * - executables and coverage_gaps: one row per natural key, updated in place
- *   only by a newer record (M-014, M-015); a resend changes nothing and
- *   counts as a duplicate.
+ * - executables: one row per host and file version, updated in place only by
+ *   a newer record (M-014, M-073); every executable record is also an
+ *   executable_sightings row on the (agent, seq, ts) key, which decides
+ *   stored or duplicate as for any record.
+ * - coverage_gaps: one row per gap, updated in place only by a newer record
+ *   (M-015); a resend changes nothing and counts as a duplicate.
  * - Lines below the agent's max_seq_held go in their own statements, so the
  *   seq rollback check (§3.6) counts only lines that were really new.
  */
@@ -57,9 +60,26 @@ final class Writer
     public function add(BuiltRow $r): void
     {
         $below = $r->line->seq < $this->maxSeqHeld;
-        if ($r->kind === 'executable' || $r->kind === 'gap') {
+        if ($r->kind === 'executable') {
+            // M-073: the row is updated at once; the record itself is a
+            // sighting, keyed (agent, seq, ts) and counted like any record.
+            // A resend's upsert changes nothing, so the order is safe.
             $t = microtime(true);
-            $changed = $r->kind === 'executable' ? $this->upsertExecutable($r->row) : $this->upsertGap($r->row);
+            $id = $this->upsertExecutable($r->row);
+            $this->dbSeconds += microtime(true) - $t;
+            $this->queue('executable_sightings' . ($below ? '#below' : ''), 'executable_sightings', [
+                'agent_pk' => $this->agentPk,
+                'host_pk' => $r->row['host_pk'],
+                'seq' => $r->line->seq,
+                'ts' => $r->line->ts,
+                'batch_pk' => $this->batchPk,
+                'executable_id' => $id,
+            ], 64);
+            return;
+        }
+        if ($r->kind === 'gap') {
+            $t = microtime(true);
+            $changed = $this->upsertGap($r->row);
             $this->dbSeconds += microtime(true) - $t;
             $changed ? $this->stored++ : $this->duplicates++;
             if ($changed && $below) {
@@ -181,17 +201,76 @@ final class Writer
     }
 
     /**
-     * executables: one row per host and file version (M-014). A newer record
-     * (higher seq) replaces the file details; an older or resent one only
-     * widens first_seen/first_seq.
+     * executables: one row per host and file version (M-014, amended by
+     * M-073). Which record is newer:
+     * - from the row's agent: the higher seq (seqs compare within one agent);
+     * - from another agent on the host (a reinstall, ingest-api.md §3.6): the
+     *   later ts. A newer one takes the row over, with its own first and last
+     *   seq; an older one only widens first_seen.
+     * A newer record replaces the file details; an older or resent one
+     * changes nothing else. Every record is also an executable_sightings row.
+     *
+     * MariaDB assigns left to right and later expressions see earlier
+     * results, so every condition is read before agent_pk, last_seq and
+     * last_seen change: the details first, then first_seq, last_seq,
+     * agent_pk, and last_seen last.
      *
      * @param array<string, mixed> $row
-     * @return bool true when the row was inserted or changed
+     * @return int executables.id
      */
-    private function upsertExecutable(array $row): bool
+    private function upsertExecutable(array $row): int
     {
-        $identity = ['host_pk', 'path', 'size', 'mod_time'];
-        return $this->upsert('executables', $row, $identity, false, ['first_seen' => 'LEAST', 'first_seq' => 'LEAST', 'last_seen' => 'GREATEST']);
+        $table = 'executables';
+        $meta = TableMap::columns($table);
+        $cols = [];
+        foreach ($meta as $c => $m) {
+            if (!$m['generated'] && $c !== 'id') {
+                $cols[] = $c;
+            }
+        }
+        $sig = 'up|' . $table;
+        if (!isset($this->stmtCache[$sig])) {
+            $same = '`agent_pk` = VALUES(`agent_pk`)';
+            $later = 'VALUES(`last_seen`) > `last_seen`';
+            $newer = "IF($same, VALUES(`last_seq`) > `last_seq`, $later)";
+            $fixed = ['host_pk', 'path', 'size', 'mod_time', 'agent_pk', 'first_seen', 'last_seen', 'first_seq', 'last_seq'];
+            $set = ['`id` = LAST_INSERT_ID(`id`)'];
+            foreach ($cols as $c) {
+                if (!in_array($c, $fixed, true)) {
+                    $set[] = "`$c` = IF($newer, VALUES(`$c`), `$c`)";
+                }
+            }
+            $set[] = "`first_seq` = IF($same, LEAST(`first_seq`, VALUES(`first_seq`)), IF($later, VALUES(`first_seq`), `first_seq`))";
+            $set[] = "`last_seq` = IF($same, GREATEST(`last_seq`, VALUES(`last_seq`)), IF($later, VALUES(`last_seq`), `last_seq`))";
+            $set[] = "`agent_pk` = IF(NOT ($same) AND $later, VALUES(`agent_pk`), `agent_pk`)";
+            $set[] = '`first_seen` = LEAST(`first_seen`, VALUES(`first_seen`))';
+            $set[] = '`last_seen` = GREATEST(`last_seen`, VALUES(`last_seen`))';
+            $this->stmtCache[$sig] = $this->pdo->prepare(
+                'INSERT INTO `' . $table . '` (' . self::colList($cols) . ') VALUES ('
+                . implode(',', array_fill(0, count($cols), '?')) . ') ON DUPLICATE KEY UPDATE ' . implode(', ', $set)
+            );
+        }
+        $stmt = $this->stmtCache[$sig];
+        $i = 1;
+        foreach ($cols as $c) {
+            self::bind($stmt, $i++, $row[$c] ?? null, $meta[$c]['type']);
+        }
+        $stmt->execute();
+        $this->checkWarnings();
+        // LAST_INSERT_ID(id) makes this the row's ID when it already existed.
+        $id = (int) $this->pdo->lastInsertId();
+        if ($id > 0) {
+            return $id;
+        }
+        $s = $this->stmtCache['id|executables'] ??= $this->pdo->prepare(
+            'SELECT id FROM executables WHERE host_pk = ? AND path_hash = UNHEX(SHA2(LOWER(?), 256)) AND path = ? AND size = ? AND mod_time = ?'
+        );
+        $s->execute([$row['host_pk'], $row['path'], $row['path'], $row['size'], $row['mod_time']]);
+        $id = (int) $s->fetchColumn();
+        if ($id <= 0) {
+            throw new \RuntimeException('executables row not found after its upsert');
+        }
+        return $id;
     }
 
     /**
