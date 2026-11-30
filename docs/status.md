@@ -350,7 +350,7 @@ Plan approved 2026-11-22 with the owner's answers (M-053, M-054): Cytoscape.js f
 - **Cleanup, 2026-11-30:** `dev-agents.php delete` removed the four simulated agents and their rows (27 tables, a few thousand rows); `dev-agents.php list` shows 0. Left on the VM: the owner's agent `c4523db7-…` (active, silent while the laptop is off) and the two revoked 5c test agents.
 - Bugs found on the VM: in a test only, the minimal openssl.cnf the Windows test runs need made PHP 8.5 on Linux refuse EC keys (c0475eb); a test that set the session before starting it, and the PHP 8.5 deprecation of `PDO::MYSQL_ATTR_USE_BUFFERED_QUERY` (a200949); the first request time missing from `show` (422429a); executable records from two agents on one host (M-073).
 
-**After the sign-off (M-074):** the heartbeat's undeliverable fields use the agent's names (`undeliverable_records`, `undeliverable_dropped`): migration 0008, the heartbeat, the fleet table and host page, `show` and the reconcile. 159 unit tests on the PC; waiting for the VM run (06, then 09 and 11).
+**After the sign-off (M-074):** the heartbeat's undeliverable fields use the agent's names (`undeliverable_records`, `undeliverable_dropped`): migration 0008, the heartbeat, the fleet table and host page, `show` and the reconcile. 159 unit tests on the PC. On the VM (646912f, output pasted 2026-11-30): 06 59/59 PASS (schema gate PASS), 11 85/85 PASS. 09 (50 integration tests) not pasted yet.
 
 **From the agent PM (2026-11-30, M-074):** the undeliverable names are the agent's; MPD-45 agreed (only the "certificate revoked" alert counts as revoked). **Still to come:** the units of the config bounds (MiB/GiB) and the list caps (MPD-44); adopted when they come.
 
