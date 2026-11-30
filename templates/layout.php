@@ -27,7 +27,9 @@ $user = $v['user'] ?? null;
   <?php if (is_array($user)) : ?>
   <nav class="main">
     <a href="/">Server map</a>
-    <?php if (Roles::managesAgents((string) $user['role'])) : ?><a href="/admin/enrolment">Enrolment</a><?php endif; ?>
+    <a href="/health">Health</a>
+    <?php if (Roles::managesAgents((string) $user['role'])) : ?><a href="/admin/enrolment">Enrolment</a>
+    <a href="/admin/retention">Retention</a><?php endif; ?>
   </nav>
   <div class="who">
     <span><?= $e($user['display_name'] ?? $user['username']) ?></span>

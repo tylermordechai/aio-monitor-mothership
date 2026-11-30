@@ -2909,6 +2909,60 @@ return [
             ],
         ],
     ],
+    'health_checks' => [
+        'columns' => [
+            'name' => [
+                'type' => 'varchar',
+                'length' => 64,
+                'unsigned' => false,
+                'nullable' => false,
+                'has_default' => false,
+                'generated' => false,
+                'enum' => NULL,
+            ],
+            'state' => [
+                'type' => 'enum',
+                'length' => NULL,
+                'unsigned' => false,
+                'nullable' => false,
+                'has_default' => false,
+                'generated' => false,
+                'enum' => [
+                    'ok',
+                    'warn',
+                    'fail',
+                    'na',
+                ],
+            ],
+            'message' => [
+                'type' => 'varchar',
+                'length' => 500,
+                'unsigned' => false,
+                'nullable' => false,
+                'has_default' => false,
+                'generated' => false,
+                'enum' => NULL,
+            ],
+            'since' => [
+                'type' => 'datetime',
+                'length' => NULL,
+                'unsigned' => false,
+                'nullable' => false,
+                'has_default' => false,
+                'generated' => false,
+                'enum' => NULL,
+            ],
+            'checked_at' => [
+                'type' => 'datetime',
+                'length' => NULL,
+                'unsigned' => false,
+                'nullable' => false,
+                'has_default' => false,
+                'generated' => false,
+                'enum' => NULL,
+            ],
+        ],
+    ],
     'host_facts' => [
         'columns' => [
             'agent_pk' => [

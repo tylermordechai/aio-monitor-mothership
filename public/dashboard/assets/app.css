@@ -182,3 +182,8 @@ details.panel[open] > summary { margin-bottom: 8px; }
 pre.token { font-size: 16px; user-select: all; }
 .b-tok-open { background: var(--ok-bg); color: var(--ok-fg); }
 .b-tok-used, .b-tok-expired, .b-tok-cancelled { background: var(--warn-bg); color: var(--warn-fg); }
+/* Health (M-079) */
+.notice.warnbox { background: var(--warn-bg); color: var(--warn-fg); }
+.b-h-ok { background: var(--ok-bg); color: var(--ok-fg); }
+.b-h-warn, .b-h-na { background: var(--warn-bg); color: var(--warn-fg); }
+.b-h-fail { background: var(--bad-bg); color: var(--bad-fg); }

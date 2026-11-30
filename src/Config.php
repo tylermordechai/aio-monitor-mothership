@@ -98,6 +98,32 @@ final class Config
             // 8443 loads the CRL through this file, added by 11 after the first build.
             'apache_include' => '/etc/aio-mothership/apache/agent-crl.conf',
         ],
+        // Milestone 4 health checks (MS-OPS-05, M-079). Accepted as defaults, all (confirm) (M-075).
+        'health' => [
+            'disk_warn_free_percent' => 20,
+            'disk_fail_free_percent' => 10,
+            'ingest_quiet_s' => 900,         // agents checking in, nothing stored
+            'ingest_min_heartbeats' => 5,    // in that time, so a just-started agent doesn't count
+            'ingest_error_window_s' => 900,
+            'ingest_error_warn_percent' => 5,
+            'ingest_error_min_requests' => 20,
+            'quarantine_window_s' => 86_400,
+            'nightly_max_age_s' => 93_600,   // 26 hours
+            'rollup_max_age_s' => 600,
+            'partitions_warn_below' => 7,
+            'partitions_fail_below' => 2,
+            'partition_months_warn_below' => 2,
+            'cert_warn_days' => 30,          // MS-OPS-05
+            'cert_files' => [
+                'the dashboard certificate (443)' => '/etc/aio-mothership/pki/server/dashboard.crt',
+                'the agent API certificate (8443)' => '/etc/aio-mothership/pki/server/agent-api.crt',
+                'the agent CA' => '/etc/aio-mothership/pki/public/agent-ca.crt',
+                'the web CA' => '/etc/aio-mothership/pki/public/web-ca.crt',
+            ],
+            'reboot_file' => '/run/reboot-required',
+            'state_file' => '/var/lib/aio-mothership/health/state.json',
+            'stale_after_s' => 300,          // results older than this are a problem themselves
+        ],
         'heartbeat' => [
             'interval_s' => 60,
             'max_bytes' => 65_536,

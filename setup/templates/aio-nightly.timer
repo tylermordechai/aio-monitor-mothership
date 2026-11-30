@@ -1,0 +1,12 @@
+# Managed by aio-mothership setup/12-retention.sh (M-078). Do not edit here.
+# 01:15 UTC (confirm, M-075). Persistent: a night the server was off is made up.
+[Unit]
+Description=All In 1 Monitor: nightly summaries, partitions and retention at 01:15 UTC (M-078)
+
+[Timer]
+OnCalendar=*-*-* 01:15:00 UTC
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+# Managed by aio-mothership setup/12-retention.sh (M-079). Do not edit here.
+[Unit]
+Description=All In 1 Monitor: health checks every minute (M-079)
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

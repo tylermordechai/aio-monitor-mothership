@@ -13,6 +13,8 @@ use Aio\Dashboard\MapQuery;
 use Aio\Db;
 use Aio\Enrol\AgentAdmin;
 use Aio\Enrol\TokenStore;
+use Aio\Health\HealthView;
+use Aio\Jobs\PartitionStore;
 use Aio\Pki\CrlTrigger;
 use PDO;
 
@@ -105,7 +107,9 @@ final class App
         return match (true) {
             $r->path === '/' => $this->home($r, $user),
             $r->path === '/api/map' => $this->mapData($r),
+            $r->path === '/health' => $this->page('health', $user, ['title' => 'Health', 'health' => $this->health()]),
             $r->path === '/admin/enrolment' => $this->enrolmentPage($user),
+            $r->path === '/admin/retention' => $this->retentionPage($user),
             (bool) preg_match('#^/hosts/(\d{1,10})$#', $r->path, $m) => $this->hostPage($r, (int) $m[1], $user),
             default => $this->page('error', $user, ['title' => 'Not found', 'message' => 'There is no page at this address.'], 404),
         };
@@ -186,6 +190,35 @@ final class App
             'ranges' => MapQuery::RANGES,
             'fleet' => $fleet,
             'staleAfter' => $this->config->int('dashboard', 'stale_after_s'),
+            'health' => $this->health(),
+        ]);
+    }
+
+    /** @return array<string, mixed> the health checks (MS-OPS-05, M-079) */
+    private function health(): array
+    {
+        return (new HealthView($this->db(), $this->config->int('health', 'stale_after_s')))->load(time());
+    }
+
+    /**
+     * The keep periods, read only (MS-SEC-07, M-078).
+     *
+     * @param array{id: int, username: string, display_name: ?string, role: string} $user
+     */
+    private function retentionPage(array $user): WebResponse
+    {
+        if (!Roles::managesAgents($user['role'])) {
+            return $this->page('error', $user, ['title' => 'Not allowed', 'message' => 'Retention is for admins only.'], 403);
+        }
+        $from = [];
+        foreach ($this->db()->query("SELECT name, value FROM job_state WHERE name LIKE 'retention.kept\\_from.%'")->fetchAll() as $s) {
+            $from[substr((string) $s['name'], strlen('retention.kept_from.'))] = (string) $s['value'];
+        }
+        return $this->page('admin-retention', $user, [
+            'title' => 'Retention',
+            'policies' => (new PartitionStore($this->db()))->policies(),
+            'keptFrom' => $from,
+            'runs' => $this->db()->query("SELECT job, started_at, finished_at, status FROM job_runs WHERE job IN ('summaries', 'partitions', 'retention') ORDER BY id DESC LIMIT 15")->fetchAll(),
         ]);
     }
 

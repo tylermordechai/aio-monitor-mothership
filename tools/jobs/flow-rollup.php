@@ -32,6 +32,7 @@ $t0 = microtime(true);
 $total = ['batches' => 0, 'hours' => 0, 'rows' => 0];
 do {
     $r = $job->runOnce();
+    $job->ran();
     foreach ($total as $k => $_) {
         $total[$k] += $r[$k];
     }

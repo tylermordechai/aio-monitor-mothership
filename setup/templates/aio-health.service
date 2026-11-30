@@ -1,0 +1,26 @@
+# Managed by aio-mothership setup/12-retention.sh (M-079). Do not edit here.
+# The health checks (MS-OPS-05). Runs as root only to read maint.cnf and the
+# server certificates; no capabilities, and it can write only its state file.
+# No Requires=mariadb: the database being down is one of the checks.
+[Unit]
+Description=All In 1 Monitor: health checks (M-079)
+After=mariadb.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/php @AIO_REPO@/tools/jobs/health.php
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=-/var/lib/aio-mothership/health
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0022
+TimeoutStartSec=2min

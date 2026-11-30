@@ -204,7 +204,7 @@ check "every migration is recorded in schema_migrations" mig_recorded
 check "table count is $EXPECTED_TABLES (CREATE TABLE count in db/migrations)" sql_is "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB' AND table_type='BASE TABLE'" "$EXPECTED_TABLES"
 check "partitioned tables exist" test "$(sql "SELECT COUNT(DISTINCT table_name) FROM information_schema.partitions WHERE table_schema='$DB' AND partition_name IS NOT NULL")" -gt 0
 check "net_flows has partition p_future" sql_is "SELECT COUNT(*) FROM information_schema.partitions WHERE table_schema='$DB' AND table_name='net_flows' AND partition_name='p_future'" 1
-check "alert_rules seeded (9 rules, MS-ALR-01..09)" sql_is "SELECT COUNT(*) FROM $DB.alert_rules" 9
+check "alert_rules seeded (9 rules, MS-ALR-01..09)" sql_is "SELECT COUNT(*) FROM $DB.alert_rules WHERE code LIKE 'MS-ALR-%'" 9
 check "threat_lists seeded (4 rows, M-027)" sql_is "SELECT COUNT(*) FROM $DB.threat_lists" 4
 check "retention_policies seeded" test "$(sql "SELECT COUNT(*) FROM $DB.retention_policies")" -gt 0
 check "quarantine kept 90 days (M-022)" sql_is "SELECT keep_days FROM $DB.retention_policies WHERE table_name='quarantine'" 90

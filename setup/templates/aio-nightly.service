@@ -1,0 +1,28 @@
+# Managed by aio-mothership setup/12-retention.sh (M-078). Do not edit here.
+# Summaries, partitions, retention, in that order (MS-DAT-02, MS-DAT-03).
+# Runs as root only to read /etc/aio-mothership/db/maint.cnf (600 root,
+# M-047); it has no capabilities and a read-only view of the system.
+[Unit]
+Description=All In 1 Monitor: nightly summaries, partitions and retention (M-078)
+After=mariadb.service
+Requires=mariadb.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/php @AIO_REPO@/tools/jobs/nightly.php
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+TimeoutStartSec=6h

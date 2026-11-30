@@ -22,6 +22,7 @@ Every script says at the top what it does, whether it needs sudo and whether it 
 | 7 | `07-pki.sh` | yes | no | Agent CA, web CA (192.168.0.0/24 only), both server certificates (IP SAN) |
 | 8 | `08-apache-php.sh` | yes | no | Apache and PHP 8.5-FPM; vhosts 8443 (TLS 1.3, client cert optional) and 443; health pages |
 | 9 | `09-app.sh [--production]` | yes | no | Milestone 2: Composer packages, `app.ini`, the ingest state directory, the `aio_test` database; checks the agent API and runs the tests |
+| 12 | `12-retention.sh` | yes | no | Milestone 4: partitions, nightly summaries and retention, health checks, and their timers |
 
 **Snapshots:** take an Unraid snapshot after step 2 (`M1-ssh`), after step 6 (`M1-db`) and after step 8 (`M1-web`), with the VM shut down if you want them consistent. They're for rolling back during setup, not backups (M-026).
 
@@ -360,6 +361,40 @@ sudo php bin/agent.php list
 - **The dashboard** shows the same in the fleet table and on the map.
 - **Afterwards:** `sudo php tools/dev-agents.php delete` removes the four agents; the audit rows stay.
 - **`delete` with a lot of simulator data** (for example after the milestone 5 run) takes many minutes on the hard drives, mostly `net_flows`. It deletes in batches and prints progress at least every 5 s (M-069). Stopping it is safe: run it again to finish.
+
+## Step 12: retention and health (`12-retention.sh`, milestone 4)
+
+Run after `06` (migrations 0009 and 0010) and `09`. It installs two timers, makes the partitions, runs the nightly job once and checks everything. The first run splits the data so far into days; a line per table, some minutes on the hard drives.
+
+```bash
+sudo bash setup/12-retention.sh 2>&1 | tee ~/setup-logs/12.log
+```
+
+- **Nightly, 01:15 UTC (confirm):** summaries, then partitions, then retention (M-076 to M-079). By hand, with progress: `sudo php tools/jobs/nightly.php`; a single step: `--only=summaries`, `partitions` or `retention`; what it would do: `--dry-run`. Its log: `journalctl -u aio-nightly.service`.
+- **Keep periods:** `sudo php bin/retention.php list`, and `set <table> <days>` (audited). Shortening one drops the older data for good on the next run. The audit log stays at least 2 years, command lines at most 30 days.
+- **A day of detail is dropped only when its summaries are built.** If it's held back, the nightly job fails and the Health page says so.
+- **After more than 45 days without a run** the nightly job stops, in case the clock is wrong: check `date -u`, then `sudo php tools/jobs/nightly.php --clock-ok`.
+- **Health checks** run every minute: the Health page, and `sudo php tools/jobs/health.php` in the shell. Thresholds are in `app.ini`, section `[health]`.
+
+### The milestone 4 gate run (M-031, M-075)
+
+Every step of `12` has passed. **Step 4 permanently drops all agent detail older than 5 days from `aio`, including real agents'.**
+
+```bash
+sudo php tools/dev-agents.php create 4
+sudo php tools/simulator/simulate.php --agents=4 --laptops=2 --days=10   # about 25 minutes
+sudo php tools/jobs/flow-rollup.php --all                                # some minutes
+sudo php tools/jobs/nightly.php                                          # summaries of every day
+sudo php tools/summary-check.php                                         # PASS
+sudo php tools/jobs/nightly.php --only=retention --keep-days=5 --dry-run
+sudo php tools/jobs/nightly.php --only=retention --keep-days=5 --yes-drop-data
+sudo php tools/summary-check.php                                         # PASS, the dropped days frozen
+sudo php tools/health-gate.php                                           # PASS
+sudo php tools/size-trial.php                                            # MPD-37, figures only
+sudo php tools/dev-agents.php delete
+```
+
+`--keep-days` holds for that one run and is stored nowhere.
 
 ## Milestone 5: 7 days of simulator data
 

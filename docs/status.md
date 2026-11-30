@@ -238,6 +238,8 @@ Server: `innodb_flush_log_at_trx_commit = 1`, buffer pool 3,072 MB, binlog off.
 - **Pending reboot** (`/run/reboot-required`): warn.
 - **Enrichment:** shown as "not built yet" until milestone 6.
 
+**Built 2026-11-30 (M-076 to M-079):** steps 1 to 7. 183 unit tests on the PC (24 new); 11 new integration tests for the VM (61 in all). Waiting for the VM run: 06, 09, 10, 12, then the gate run. Differences from the plan are in M-076 to M-079 (one nightly script; `flow_conn_hourly` by day; the 5-day test period is an option of one run instead of a changed policy).
+
 **The gate run on the VM** (after the steps are built and tested):
 1. Partitions first: 12, then check that every table has 7 days ahead.
 2. The simulator: 4 agents, `--days=10`, about 25 minutes.

@@ -108,11 +108,22 @@ final class FlowRollup
         return $v === false ? 0 : (int) $v;
     }
 
+    /** For the health check (MS-OPS-05, M-079): it ran, whether or not there was anything to do. */
+    public function ran(): void
+    {
+        $this->state('flow_rollup.ran_at', Time::nowDb());
+    }
+
     private function setPosition(int $batchPk): void
+    {
+        $this->state(self::STATE, (string) $batchPk);
+    }
+
+    private function state(string $name, string $value): void
     {
         $this->pdo->prepare(
             'INSERT INTO job_state (name, value, updated_at) VALUES (?, ?, ?)
              ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = VALUES(updated_at)'
-        )->execute([self::STATE, (string) $batchPk, Time::nowDb()]);
+        )->execute([$name, $value, Time::nowDb()]);
     }
 }

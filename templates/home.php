@@ -18,6 +18,9 @@ $noAgent = $count(['revoked', 'no_agent']);
 // M-063: lines an agent couldn't deliver; should be 0.
 $undeliverable = count(array_filter($fleet, static fn ($h) => ($h['undeliverable_records'] ?? 0) > 0));
 ?>
+<?php if (isset($v['health']) && $v['health']['worst'] !== 'ok') : ?>
+<p class="notice <?= $v['health']['worst'] === 'fail' ? 'bad' : 'warnbox' ?>" role="alert"><strong>Mothership health:</strong> <?= $e($v['health']['stale'] ? 'the health checks have stopped running.' : $v['health']['problems'] . ($v['health']['problems'] === 1 ? ' check needs' : ' checks need') . ' a look.') ?> <a href="/health">Health</a></p>
+<?php endif; ?>
 <section class="map-head">
   <h1>Server map</h1>
   <nav class="ranges" aria-label="Time range">
