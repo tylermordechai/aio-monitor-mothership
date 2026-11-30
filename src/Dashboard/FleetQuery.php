@@ -23,7 +23,7 @@ final class FleetQuery
     /**
      * @return list<array{host_pk: int, hostname: string, group: string, os: ?string, kind: string,
      *     version: ?string, last_checkin: ?string, ago_s: ?int, status: string, queue_records: ?int,
- *     dropped_records: ?int, undeliverable_records: ?int,
+ *     dropped_records: ?int, undeliverable_records: ?int, undeliverable_dropped: ?int,
      *     gaps_24h: int, gaps_open: int, gap_reasons: list<string>}>
      */
     public function hosts(?int $now = null): array
@@ -34,7 +34,7 @@ final class FleetQuery
             "SELECT h.id AS host_pk, h.hostname, g.name AS grp,
                     a.id AS agent_pk, a.status AS agent_status, a.last_checkin_at, UNIX_TIMESTAMP(a.last_checkin_at) AS checkin_epoch,
                     UNIX_TIMESTAMP(a.last_ingest_at) AS ingest_epoch, a.last_version, a.queue_records,
-                    a.queue_dropped_records, a.queue_undeliverable_records,
+                    a.queue_dropped_records, a.queue_undeliverable_records, a.queue_undeliverable_dropped,
                     (SELECT f.os_product_name FROM host_facts f WHERE f.host_pk = h.id ORDER BY f.ts DESC LIMIT 1) AS os
                FROM hosts h
                JOIN host_groups g ON g.id = h.group_id
@@ -83,8 +83,10 @@ final class FleetQuery
                 'status' => $status,
                 'queue_records' => $queued,
                 'dropped_records' => $r['queue_dropped_records'] === null ? null : (int) $r['queue_dropped_records'],
-                // v1.1 (M-063): lines the agent couldn't deliver, kept in its undeliverable file.
+                // v1.1 (M-063, M-074): lines the agent couldn't deliver, kept in its
+                // undeliverable file, and those dropped because the file was full.
                 'undeliverable_records' => $r['queue_undeliverable_records'] === null ? null : (int) $r['queue_undeliverable_records'],
+                'undeliverable_dropped' => $r['queue_undeliverable_dropped'] === null ? null : (int) $r['queue_undeliverable_dropped'],
                 'gaps_24h' => $gp === null ? 0 : (int) $gp['n'],
                 'gaps_open' => $gp === null ? 0 : (int) $gp['open_n'],
                 'gap_reasons' => $gp === null || $gp['reasons'] === null ? [] : explode(',', (string) $gp['reasons']),

@@ -146,7 +146,7 @@ function realAgent(PDO $pdo, string $agentId, ?string $expect): int
         . "lines received {$n($t['lines_received'])}, stored {$n($t['stored'])}, duplicates {$n($t['duplicates'])}, quarantined {$n($t['quarantined'])}\n"
         . "max_seq_held: {$n($max)}" . ($expect !== null ? ' (the agent expects ' . $n($expect) . ')' : '') . "\n"
         . ($t['seq_regression_at'] !== null ? "seq rollback seen at {$t['seq_regression_at']}: some seqs were used twice (ingest-api.md §3.6)\n" : '')
-        . "last heartbeat: acked seq {$n($t['heartbeat_acked_seq'])}, queued {$n($t['queue_records'])}, dropped {$n($t['queue_dropped_records'])}, undeliverable {$n($t['queue_undeliverable_records'])}\n\n";
+        . "last heartbeat: acked seq {$n($t['heartbeat_acked_seq'])}, queued {$n($t['queue_records'])}, dropped {$n($t['queue_dropped_records'])}, undeliverable {$n($t['queue_undeliverable_records'])} kept, {$n($t['queue_undeliverable_dropped'])} dropped\n\n";
 
     $lost = $expect !== null && $max < (int) $expect;
     $missing = 0;

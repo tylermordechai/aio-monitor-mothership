@@ -42,10 +42,11 @@ final class FleetStatusTest extends TestCase
         $pdo->prepare('UPDATE agents SET last_checkin_at = UTC_TIMESTAMP(6) - INTERVAL 10 MINUTE WHERE id = ?')->execute([$a['agent_pk']]);
         self::assertSame('stale', self::row($pdo, $a['host_pk'])['status']);
 
-        self::assertSame(200, self::heartbeat($pdo, $a['cert'], ['queue' => ['records' => 0, 'undeliverable_records' => 3, 'undeliverable_bytes' => 2048, 'dropped_records' => 0]]));
+        self::assertSame(200, self::heartbeat($pdo, $a['cert'], ['queue' => ['records' => 0, 'undeliverable_records' => 3, 'undeliverable_dropped' => 1, 'dropped_records' => 0]]));
         $h = self::row($pdo, $a['host_pk']);
         self::assertSame('ok', $h['status']);
         self::assertSame(3, $h['undeliverable_records']);
+        self::assertSame(1, $h['undeliverable_dropped'], 'the agent\'s name for it (M-074)');
         self::assertSame(0, $h['dropped_records']);
     }
 

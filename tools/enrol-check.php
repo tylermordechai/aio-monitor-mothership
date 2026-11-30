@@ -243,7 +243,7 @@ try {
     $say(($fleetStatus()['status'] ?? '') === 'ok', 'the fleet shows it checking in');
     $pdo->prepare('UPDATE agents SET last_checkin_at = UTC_TIMESTAMP(6) - INTERVAL 10 MINUTE WHERE agent_id = ?')->execute([$agentId]);
     $say(($fleetStatus()['status'] ?? '') === 'stale', 'with no check-in for 10 minutes, the fleet flags it silent');
-    [$st] = $post('/api/v1/heartbeat', '{"queue":{"records":0,"undeliverable_records":2,"undeliverable_bytes":512}}', "$work/renewed.pem");
+    [$st] = $post('/api/v1/heartbeat', '{"queue":{"records":0,"undeliverable_records":2,"undeliverable_dropped":0}}', "$work/renewed.pem");
     $f = $fleetStatus();
     $say($st === 200 && ($f['status'] ?? '') === 'ok' && ($f['undeliverable_records'] ?? null) === 2, 'a heartbeat clears the flag, and the fleet shows its undeliverable count (2)');
     $au = $pdo->prepare('SELECT COUNT(*) FROM audit_log WHERE target_id = ? AND action IN (\'agent_revoked\', \'agent_unrevoked\') AND username LIKE \'cli:%\'');

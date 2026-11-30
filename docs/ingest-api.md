@@ -2,9 +2,9 @@
 
 **Status: approved (v1), 2026-11-13, at the milestone 1 review.** Nothing here is built yet. Agent milestone 5c (collector transport) is built against this document. Changes from here on are recorded as decisions (M-xxx) and keep `/api/v1`; a breaking change needs `/api/v2`.
 
-**v1.1, 2026-11-27 (M-063): detail only, nothing changes meaning.** From the agent's approved 5c plan (agent PD-67, D-087, D-088): a batch that keeps getting an answer retrying can't fix is split down to single lines, and a single line that still fails goes to the agent's `undeliverable` file (§8.1 rule 7); the heartbeat reports it (§4, `queue.undeliverable_records`, `queue.undeliverable_bytes`); `coverage_gap` gains the reason `undeliverable` (§9). Everything a v1 agent sends is still valid, and the URLs stay `/api/v1`. **v1.1 clarification, 2026-11-29 (M-072, agent PD-69, D-089):** a pushed detection entry with a built-in product's name replaces that built-in entry, and its records carry `replaces_builtin` (§5.1).
+**v1.1, 2026-11-27 (M-063): detail only, nothing changes meaning.** From the agent's approved 5c plan (agent PD-67, D-087, D-088): a batch that keeps getting an answer retrying can't fix is split down to single lines, and a single line that still fails goes to the agent's `undeliverable` file (§8.1 rule 7); the heartbeat reports it (§4, `queue.undeliverable_records`, `queue.undeliverable_dropped`; the agent's names, M-074); `coverage_gap` gains the reason `undeliverable` (§9). Everything a v1 agent sends is still valid, and the URLs stay `/api/v1`. **v1.1 clarification, 2026-11-29 (M-072, agent PD-69, D-089):** a pushed detection entry with a built-in product's name replaces that built-in entry, and its records carry `replaces_builtin` (§5.1).
 
-**v1.2, 2026-11-28 (M-071): detail only.** What the CRL of §2.4 step 3 lists (revoked certificates and the certificates of revoked agents, M-068) and what the agent sees when Apache refuses a certificate on it: a TLS alert, not 403 (§8.3). The agent's action in that case is the mothership's proposal, to confirm with the agent PM (MPD-45).
+**v1.2, 2026-11-28 (M-071): detail only.** What the CRL of §2.4 step 3 lists (revoked certificates and the certificates of revoked agents, M-068) and what the agent sees when Apache refuses a certificate on it: a TLS alert, not 403 (§8.3). Agreed with the agent 2026-11-30 (MPD-45, M-074): only a TLS alert that says the certificate is revoked counts as revoked; every other handshake failure is retried normally.
 
 - Requirements: MS-ING-01 to MS-ING-12 (MS-ING-11 added at the review, M-018; MS-ING-12 for the heartbeat, M-042), plus MS-SEC-01..03, MS-SEC-10, MS-OPS-08. Agent side: AG-SEC-03/04/07, AG-DAT-01..04, AG-PRF-04/06, AG-CFG-01..03, AG-INV-16.
 - Decisions: M-001 to M-042 in [decisions.md](decisions.md); the review answers are M-017, M-024 to M-028 and M-030 to M-032. Values still open are in [pending-decisions.md](pending-decisions.md), each with a recommendation.
@@ -256,8 +256,9 @@ Request: `Content-Type: application/json`, body at most 64 KB. **No `agent_id` f
 | `queue.cap_bytes` | integer | The queue cap (AG-PRF-04, 500 MB) |
 | `queue.oldest_ts` | string or null | The `ts` of the oldest queued record |
 | `queue.dropped_records`, `queue.dropped_bytes` | integer | Dropped because the cap was hit, since install. Should be 0; anything else raises a coverage alert |
-| `queue.undeliverable_records` | integer | v1.1: lines moved to the `undeliverable` file since install (§8.1 rule 7). Should be 0; anything else is shown with the agent in the fleet table |
-| `queue.undeliverable_bytes` | integer | v1.1: the `undeliverable` file's size now (cap 10 MB, D-088). Both are kept on the agent and shown in the fleet table (M-067) |
+| `queue.undeliverable_records` | integer | v1.1: lines kept in the `undeliverable` file since install (§8.1 rule 7). Should be 0; anything else is shown with the agent in the fleet table |
+| `queue.undeliverable_dropped` | integer | v1.1: lines dropped since install because the `undeliverable` file was full (cap 10 MB, D-088). Should be 0; it is a loss and is shown with the dropped count. Both names are the agent's (M-074); both are kept on the agent and shown in the fleet table (M-067) |
+| `queue.corrupt_frames` | integer | Frames the agent found damaged in its queue since install. Kept in the heartbeat body |
 | `transport.last_acked_seq` | integer | The last `acked_seq` received |
 | `transport.last_success` | string or null | When the last ingest succeeded |
 | `transport.consecutive_failures` | integer | Ingest failures in a row |
@@ -456,7 +457,7 @@ Host: 192.168.0.191:8443
 Content-Type: application/json
 User-Agent: aio-monitor-agent/0.5.0
 
-{"agent_time":"2026-11-14T10:00:01.2Z","uptime_s":7210.4,"queue":{"records":0,"bytes":0,"cap_bytes":524288000,"oldest_ts":null,"dropped_records":0,"dropped_bytes":0,"undeliverable_records":0,"undeliverable_bytes":0},"transport":{"last_acked_seq":48213,"last_success":"2026-11-14T10:00:00.9Z","consecutive_failures":0,"last_error":null},"health":{"etw":"running","priority_class":"below_normal","working_set_bytes":31674368,"open_coverage_gap":false},"config_etag":"\"cfg-3-6\"","cert_not_after":"2027-11-14T10:05:00Z"}
+{"agent_time":"2026-11-14T10:00:01.2Z","uptime_s":7210.4,"queue":{"records":0,"bytes":0,"cap_bytes":524288000,"oldest_ts":null,"dropped_records":0,"dropped_bytes":0,"corrupt_frames":0,"undeliverable_records":0,"undeliverable_dropped":0},"transport":{"last_acked_seq":48213,"last_success":"2026-11-14T10:00:00.9Z","consecutive_failures":0,"last_error":null},"health":{"etw":"running","priority_class":"below_normal","working_set_bytes":31674368,"open_coverage_gap":false},"config_etag":"\"cfg-3-6\"","cert_not_after":"2027-11-14T10:05:00Z"}
 ```
 
 ```json
@@ -553,8 +554,8 @@ They happen before HTTP, so there is no status code. The agent reports them as `
 | --- | --- |
 | The server's certificate doesn't chain to the pinned CA | Stop and log a security warning. Never send |
 | The agent's certificate expired | Stop. It needs a re-enrolment token |
-| v1.2: the agent's certificate is revoked (TLS alert `certificate_revoked`; the CRL, §2.4 step 3) | Proposed, to confirm with the agent PM (MPD-45): the same as 403 `agent_revoked` (§8.1 rule 8): keep the queue, log to the Event Log, try once an hour. An unrevoke takes it off the CRL and the agent carries on |
-| A network problem (reset, timeout) | Retry with backoff |
+| v1.2: the agent's certificate is revoked (TLS alert `certificate_revoked`; the CRL, §2.4 step 3) | Agreed with the agent (MPD-45, M-074): the same as 403 `agent_revoked` (§8.1 rule 8): keep the queue, log to the Event Log, try once an hour. Only this alert counts as revoked. An unrevoke takes it off the CRL and the agent carries on |
+| A network problem (reset, timeout), or any other handshake failure | Retry with backoff (M-074) |
 
 ## 9. Record types (schema_version 1)
 

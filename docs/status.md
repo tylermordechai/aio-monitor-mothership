@@ -12,7 +12,8 @@ Where the mothership stands. The spec is [mothership-plan.md](mothership-plan.md
 - **The schema is approved** (2026-11-18): `06-mariadb.sh` printed `SCHEMA GATE: PASS` on MariaDB 11.8.6 from Ubuntu (M-017).
 - **The server is set up:** all of `setup/01` to `08` passed on the VM (Ubuntu Server 26.04.1 LTS, 192.168.0.191), run by the owner over SSH. The web CA is trusted on the owner's PC (thumbprint matched), and `https://192.168.0.191/health.php` loads with no certificate warning. Snapshot `M1-done` taken.
 - **Milestone 5 (dashboard core): signed off** (2026-11-23, M-058): every page under 5 s at 2 servers and 2 laptops with 7.9 days of data (slowest 416 ms). Report below.
-- **Milestone 3 (enrolment): complete, waiting for the owner's sign-off** (2026-11-30). Every step done on the VM; report below. Next: milestone 4 (retention) once signed off (M-052): plan first, for the owner's OK.
+- **Milestone 3 (enrolment): signed off** (2026-11-30, M-074). Report below. After it: the agent's undeliverable names (migration 0008, M-074), waiting for the VM run.
+- **Next: milestone 4 (retention)** (M-052): plan written, waiting for the owner's OK.
 - **VM snapshots: removed** (2026-11-23): the VM runs from one raw disk, `vdisk1-flat.img`, checked identical to the chain. The old files stay in `old-chain/` for a few days (details in the milestone 2 section).
 - **Milestone 3 (enrolment): started** (2026-11-23, M-059). Step 1, the signing service (M-060), is done: `setup/11-enrolment.sh` passed on the VM on 2026-11-24 (18 of 18). Step 2 (token CLI, CA export, M-061) done on the VM on 2026-11-24 (11: 32 of 32). Step 3 (`POST /api/v1/enroll`, M-062) done on the VM on 2026-11-24 (11: 43 of 43). Items 1 to 3 are ready for the agent's enrolment test (M-059). Step 4 (renew, M-064) done on the VM on 2026-11-27 (11: 50 of 50). Step 5 (config, M-065) done on the VM on 2026-11-27 (reported passed). Step 6 (revoke and unrevoke, M-066) done on the VM on 2026-11-27 (reported passed). Step 8 (silent agents flagged, undeliverable count, M-067) done on the VM on 2026-11-27 (reported passed). Contract v1.1 (M-063): the agent's `undeliverable` file. MPD-42 answered (M-062). Open points MPD-40, MPD-41, MPD-43, MPD-44.
 - **Open decisions:** MPD-35 (simulator volume), MPD-37 (disk and retention, pilot capacity), MPD-38 (TOTP, before the pilot), MPD-39 (agent milestone 5d record types).
@@ -23,7 +24,7 @@ Where the mothership stands. The spec is [mothership-plan.md](mothership-plan.md
 | --- | --- | --- |
 | 1 | Server and contract | **Signed off** (2026-11-19). Done 2026-11-18. Contract approved (2026-11-13, M-017); schema approved (2026-11-18, schema gate passed); all 8 setup scripts passed on the VM; dashboard health page loads in the browser with the web CA |
 | 2 | Ingest, simulator, load test | **Signed off** (2026-11-20, M-051). Gate passed: p95 133 ms, 0 lost, 111.3 MB per host per day |
-| 3 | Enrolment | **Complete** 2026-11-30, waiting for sign-off. Gate passed 2026-11-28 (revoked agent refused, silent agent flagged); all 10 steps done on the VM. Report below |
+| 3 | Enrolment | **Signed off** 2026-11-30 (M-074). Gate passed 2026-11-28 (revoked agent refused, silent agent flagged); all 10 steps done on the VM. Report below |
 | 4 | Retention (backups moved to "before ready to ship", M-026) | Not started |
 | 5 | Dashboard core | **Signed off** 2026-11-23 (M-058); gate passed, slowest page 416 ms |
 | 6 | Dashboard full, enrichment | Not started |
@@ -276,7 +277,7 @@ Plan approved 2026-11-22 with the owner's answers (M-053, M-054): Cytoscape.js f
 - 2026-11-23 04:38 UTC, `setup/10-dashboard.sh` at `0d1b130`: **29 passed, 0 failed** (grants and credential files, sessions directory, templates outside the web root, Cytoscape.js SHA-256, flow-rollup timer and job, sign-in page, signed-out redirects and 401, cookie flags, CSRF refusal, CSP, referrer policy and the Edge-style post (M-055), no caching, assets, health page). One admin account.
 - 2026-11-23, after the `--days=7` load: `flow-rollup.php --all` found nothing left to do (the timer had caught up, up to batch 9949, the last batch). `flow_conn_hourly`: 13,580 rows, 2026-11-15 21:00 to 2026-11-22 21:00 (7 days, ending when the load ran), 8 host IDs: the 4 from the `--days=7` load plus 4 left over from milestone 2. `tools/dev-agents.php delete` removed those hosts but not their `flow_conn_hourly` rows (the table has no agent column); the map ignores them (it draws only hosts that exist) and showed 4 hosts, as it should. Fixed: `delete` now also clears tables keyed by host only. The leftover rows are removed once by hand.
 
-## Milestone 3 report (2026-11-30, complete; gate passed 2026-11-28; waiting for sign-off)
+## Milestone 3 report (2026-11-30, signed off, M-074; gate passed 2026-11-28)
 
 **What was built** (M-059 to M-071):
 - **The signing service** (M-060): socket-activated, one sandboxed `aio-signer` process per request, the only non-root reader of the agent CA key; no network, no database; it re-checks every CSR and sets every field of the certificate itself.
@@ -308,9 +309,9 @@ Plan approved 2026-11-22 with the owner's answers (M-053, M-054): Cytoscape.js f
 - **Cleanup, 2026-11-30:** `dev-agents.php delete` removed the four simulated agents and their rows (27 tables, a few thousand rows); `dev-agents.php list` shows 0. Left on the VM: the owner's agent `c4523db7-…` (active, silent while the laptop is off) and the two revoked 5c test agents.
 - Bugs found on the VM: in a test only, the minimal openssl.cnf the Windows test runs need made PHP 8.5 on Linux refuse EC keys (c0475eb); a test that set the session before starting it, and the PHP 8.5 deprecation of `PDO::MYSQL_ATTR_USE_BUFFERED_QUERY` (a200949); the first request time missing from `show` (422429a); executable records from two agents on one host (M-073).
 
-**Still to do in milestone 3:** the owner's sign-off.
+**After the sign-off (M-074):** the heartbeat's undeliverable fields use the agent's names (`undeliverable_records`, `undeliverable_dropped`): migration 0008, the heartbeat, the fleet table and host page, `show` and the reconcile. 159 unit tests on the PC; waiting for the VM run (06, then 09 and 11).
 
-**Open with the agent PM:** the names `queue.undeliverable_records` and `queue.undeliverable_bytes` (M-063); the PD-62 bounds read as MiB/GiB (M-065); list limits for exclusions and redaction rules (MPD-44, M-068); **MPD-45 (new): once the CRL is rebuilt, a revoked agent is refused in the TLS handshake (alert "certificate revoked"), not with 403. Contract v1.2 proposes the agent treat it like 403 `agent_revoked`.**
+**From the agent PM (2026-11-30, M-074):** the undeliverable names are the agent's; MPD-45 agreed (only the "certificate revoked" alert counts as revoked). **Still to come:** the units of the config bounds (MiB/GiB) and the list caps (MPD-44); adopted when they come.
 
 **Must requirements:**
 - **Met in milestone 3:** MS-ING-06 (enrolment, with the CSR signed by the agent CA, 1 year); MS-ING-07 (config, read-only, the detection list limited to service names and HKLM keys and checked when served); MS-ING-08 (check-in, version and IP on every request, including enrol, renew and config); MS-SEC-02 (the CA key readable only by the signer; revocation refused at once by the database check, and within seconds in the TLS handshake by the CRL, M-071); MS-SEC-03 (single-use, expiring, stored only as hashes; 24 h for manual tokens, up to 7 days for deployment tokens, M-021); MS-SEC-10 (no token, CSR or key in any log or audit row, checked by 11); MS-UI-01 (stale, now "silent", agents in the fleet overview). MS-SEC-07 and MS-SEC-08 for enrolment (the admin page, admins only, every change audited with the user, M-070); MS-ING-03 and 04 re-checked on a real agent (M-072, M-073). Should: MS-ING-11 (renewal).
@@ -420,7 +421,7 @@ Plan approved 2026-11-22 with the owner's answers (M-053, M-054): Cytoscape.js f
 
 ## Next steps
 
-1. **Milestone 3 (enrolment): in progress** (M-059). Step 1 (the signing service) passed on the VM on 2026-11-24; step 2 (token CLI, CA export) done on the VM; step 3 (the enrol endpoint) done on the VM; step 4 (renew) done on the VM; step 5 (config) done on the VM; step 6 (revoke and unrevoke) done on the VM; step 8 (silent agents) done on the VM; step 10 (the simulator enrols for real) done on the VM, **gate passed 2026-11-28**; steps 7 (admin page) and 9 (CRL) done on the VM 2026-11-29/30; simulated agents removed. **Complete, waiting for sign-off.** Then milestone 4 (retention).
+1. **Milestone 3 (enrolment): in progress** (M-059). Step 1 (the signing service) passed on the VM on 2026-11-24; step 2 (token CLI, CA export) done on the VM; step 3 (the enrol endpoint) done on the VM; step 4 (renew) done on the VM; step 5 (config) done on the VM; step 6 (revoke and unrevoke) done on the VM; step 8 (silent agents) done on the VM; step 10 (the simulator enrols for real) done on the VM, **gate passed 2026-11-28**; steps 7 (admin page) and 9 (CRL) done on the VM 2026-11-29/30; simulated agents removed. **Signed off 2026-11-30 (M-074).** Then milestone 4 (retention): plan waiting for the owner's OK.
 2. **Snapshots: removed** (2026-11-23). The owner moves the old chain files into `old-chain/` after a few days and deletes them later. The fsync figure after the change is still to be measured (`php tools/fsync-test.php`).
 3. **Open, for later:** MPD-37 (disk sizing and pilot capacity), MPD-35 (simulator volume).
 4. **Agent 5c can start now** from the approved contract (ingest-api.md §10), collector address 192.168.0.191. Agents pin the agent CA SHA-256 shown above.

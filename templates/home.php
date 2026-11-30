@@ -65,7 +65,7 @@ $undeliverable = count(array_filter($fleet, static fn ($h) => ($h['undeliverable
   <h2>Hosts</h2>
   <table class="grid">
     <thead>
-      <tr><th>Host</th><th>Kind</th><th>OS</th><th>Agent</th><th>Last check-in (UTC)</th><th>Status</th><th>Gaps, 24 h</th><th>Queued</th><th title="Lines the agent couldn't deliver or had to drop (should be 0)">Undeliverable, dropped</th></tr>
+      <tr><th>Host</th><th>Kind</th><th>OS</th><th>Agent</th><th>Last check-in (UTC)</th><th>Status</th><th>Gaps, 24 h</th><th>Queued</th><th title="Lines the agent couldn't deliver (kept in its undeliverable file), and lines it had to drop: queue full or undeliverable file full (should be 0, 0)">Undeliverable, dropped</th></tr>
     </thead>
     <tbody>
     <?php foreach ($fleet as $h) : ?>
@@ -78,7 +78,7 @@ $undeliverable = count(array_filter($fleet, static fn ($h) => ($h['undeliverable
         <td><span class="badge b-<?= $e($h['status']) ?>"><?= $e(AgentStatus::label($h['status'])) ?></span></td>
         <td><?php if ($h['gaps_24h'] > 0) : ?><span class="badge b-gap" title="<?= $e(implode(', ', $h['gap_reasons'])) ?>"><?= $e($h['gaps_24h']) ?><?= $h['gaps_open'] > 0 ? $e(', ' . $h['gaps_open'] . ' open') : '' ?></span><?php else : ?>0<?php endif; ?></td>
         <td><?= $e($h['queue_records'] ?? '-') ?></td>
-        <td><?php $u = (int) ($h['undeliverable_records'] ?? 0); $d = (int) ($h['dropped_records'] ?? 0); ?><?php if ($u + $d > 0) : ?><span class="badge b-gap"><?= $e($u) ?>, <?= $e($d) ?></span><?php else : ?><?= $e($h['undeliverable_records'] === null && $h['dropped_records'] === null ? '-' : '0, 0') ?><?php endif; ?></td>
+        <td><?php $u = (int) ($h['undeliverable_records'] ?? 0); $d = (int) ($h['dropped_records'] ?? 0) + (int) ($h['undeliverable_dropped'] ?? 0); ?><?php if ($u + $d > 0) : ?><span class="badge b-gap"><?= $e($u) ?>, <?= $e($d) ?></span><?php else : ?><?= $e($h['undeliverable_records'] === null && $h['dropped_records'] === null ? '-' : '0, 0') ?><?php endif; ?></td>
       </tr>
     <?php endforeach; ?>
     <?php if ($fleet === []) : ?>

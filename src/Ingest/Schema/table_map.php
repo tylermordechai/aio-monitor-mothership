@@ -1041,7 +1041,7 @@ return [
                 'generated' => false,
                 'enum' => NULL,
             ],
-            'queue_undeliverable_bytes' => [
+            'queue_undeliverable_dropped' => [
                 'type' => 'bigint',
                 'length' => NULL,
                 'unsigned' => true,

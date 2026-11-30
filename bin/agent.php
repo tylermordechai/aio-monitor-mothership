@@ -136,7 +136,7 @@ try {
                 . ($t['seq_regression_at'] !== null ? "  seq rollback seen     {$t['seq_regression_at']} (ingest-api.md §3.6)\n" : '')
                 . "Last heartbeat " . substr((string) ($t['last_heartbeat_at'] ?? 'never'), 0, 19) . ': acked seq ' . $n($t['heartbeat_acked_seq'])
                 . ', queued ' . $n($t['queue_records']) . ', dropped ' . $n($t['queue_dropped_records'])
-                . ', undeliverable ' . $n($t['queue_undeliverable_records']) . "\n"
+                . ', undeliverable ' . $n($t['queue_undeliverable_records']) . ' kept, ' . $n($t['queue_undeliverable_dropped']) . " dropped\n"
                 . "Seq by seq: sudo php tools/reconcile.php --agent={$a['agent_id']}\n";
             break;
 

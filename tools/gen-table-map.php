@@ -9,7 +9,7 @@
  * TableMapMatchesDatabaseTest checks it against information_schema on the VM.
  *
  * Run after adding a migration:  php tools/gen-table-map.php
- * ALTER TABLE may add columns (ADD COLUMN, AFTER/FIRST) and change keys; any
+ * ALTER TABLE may add columns (ADD COLUMN, AFTER/FIRST), rename one (CHANGE COLUMN) and change keys; any
  * other column change stops the generator until it is taught about it.
  * MS-DAT-01.
  */
@@ -95,6 +95,16 @@ function alterTable(array &$tables, string $table, string $body, string $file): 
             }
             $pos = $first ? 0 : ($after === null ? count($cols) : (int) array_search($after, array_keys($cols), true) + 1);
             $tables[$table]['columns'] = array_slice($cols, 0, $pos, true) + parseBody($def)['columns'] + array_slice($cols, $pos, null, true);
+        } elseif (preg_match('/^CHANGE COLUMN `?(\w+)`? (.*)$/i', $item, $cm)) {
+            // A rename (and new definition) in place (M-074).
+            $cols = $tables[$table]['columns'];
+            if (!array_key_exists($cm[1], $cols)) {
+                fwrite(STDERR, "$file: $table has no column {$cm[1]}\n");
+                exit(1);
+            }
+            $new = parseBody($cm[2])['columns'];
+            $pos = (int) array_search($cm[1], array_keys($cols), true);
+            $tables[$table]['columns'] = array_slice($cols, 0, $pos, true) + $new + array_slice($cols, $pos + 1, null, true);
         } elseif (!preg_match('/^(ADD (PRIMARY|UNIQUE|KEY|INDEX|CONSTRAINT|FOREIGN|FULLTEXT)\b|DROP (PRIMARY KEY|KEY|INDEX|FOREIGN KEY)\b|ALGORITHM ?=|LOCK ?=)/i', $item)) {
             fwrite(STDERR, "$file: ALTER TABLE $table: \"$item\" isn't handled; teach gen-table-map.php about it first\n");
             exit(1);

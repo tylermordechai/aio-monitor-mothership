@@ -27,7 +27,7 @@ $rangeNames = ['1h' => 'Last hour', '24h' => 'Last 24 hours', '7d' => 'Last 7 da
   </div>
   <dl class="facts small">
     <div><dt>Last check-in</dt><dd><?= $e($h['last_checkin'] ?? 'never') ?> <span class="muted">(<?= $e($h['ago']) ?>)</span></dd></div>
-    <div><dt>Agent</dt><dd><?= $e($h['version'] ?? '-') ?><?= $h['queue_records'] !== null ? $e(', ' . $h['queue_records'] . ' records queued') : '' ?><?php if ((int) ($h['undeliverable_records'] ?? 0) > 0) : ?> <span class="badge b-gap"><?= $e($h['undeliverable_records']) ?> undeliverable</span><?php endif; ?><?php if ((int) ($h['dropped_records'] ?? 0) > 0) : ?> <span class="badge b-gap"><?= $e($h['dropped_records']) ?> dropped</span><?php endif; ?></dd></div>
+    <div><dt>Agent</dt><dd><?= $e($h['version'] ?? '-') ?><?= $h['queue_records'] !== null ? $e(', ' . $h['queue_records'] . ' records queued') : '' ?><?php if ((int) ($h['undeliverable_records'] ?? 0) > 0) : ?> <span class="badge b-gap"><?= $e($h['undeliverable_records']) ?> undeliverable</span><?php endif; ?><?php if ((int) ($h['dropped_records'] ?? 0) > 0) : ?> <span class="badge b-gap"><?= $e($h['dropped_records']) ?> dropped</span><?php endif; ?><?php if ((int) ($h['undeliverable_dropped'] ?? 0) > 0) : ?> <span class="badge b-gap"><?= $e($h['undeliverable_dropped']) ?> dropped, undeliverable file full</span><?php endif; ?></dd></div>
     <div><dt>Addresses</dt><dd><?= $e($h['addresses'] === [] ? 'not reported yet' : implode(', ', $h['addresses'])) ?></dd></div>
     <?php if (is_array($f)) : ?>
     <div><dt>Domain</dt><dd><?= $e(($f['dns_domain'] ?? '-') . ($f['join_type'] ? ' (' . $f['join_type'] . ')' : '')) ?></dd></div>

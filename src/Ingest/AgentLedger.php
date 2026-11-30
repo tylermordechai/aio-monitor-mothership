@@ -47,7 +47,7 @@ final class AgentLedger
     {
         $a = $this->pdo->prepare(
             'SELECT max_seq_held, last_ingest_at, seq_regression_at, last_heartbeat_at, queue_records, queue_bytes,
-                    queue_dropped_records, queue_undeliverable_records, queue_undeliverable_bytes
+                    queue_dropped_records, queue_undeliverable_records, queue_undeliverable_dropped
                FROM agents WHERE id = ?'
         );
         $a->execute([$agentPk]);

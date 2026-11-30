@@ -63,7 +63,7 @@ final class HostQuery
         $s = $this->pdo->prepare(
             "SELECT h.id, h.hostname, h.first_seen, h.retired_at, g.name AS grp,
                     a.agent_id, a.last_checkin_at, UNIX_TIMESTAMP(a.last_checkin_at) AS checkin_epoch, a.last_version, a.queue_records, a.status AS agent_status,
-                    UNIX_TIMESTAMP(a.last_ingest_at) AS ingest_epoch, a.queue_dropped_records, a.queue_undeliverable_records
+                    UNIX_TIMESTAMP(a.last_ingest_at) AS ingest_epoch, a.queue_dropped_records, a.queue_undeliverable_records, a.queue_undeliverable_dropped
                FROM hosts h
                JOIN host_groups g ON g.id = h.group_id
                LEFT JOIN agents a ON a.host_pk = h.id AND a.status IN ('active', 'revoked')
@@ -115,6 +115,7 @@ final class HostQuery
             'queue_records' => $h['queue_records'],
             'dropped_records' => $h['queue_dropped_records'],
             'undeliverable_records' => $h['queue_undeliverable_records'],
+            'undeliverable_dropped' => $h['queue_undeliverable_dropped'],
             'facts' => $facts,
             'os' => $os,
             'kind' => $os !== null && stripos((string) $os, 'server') === false ? 'workstation' : 'server',
