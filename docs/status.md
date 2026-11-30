@@ -210,6 +210,47 @@ Server: `innodb_flush_log_at_trx_commit = 1`, buffer pool 3,072 MB, binlog off.
 - **Rollback records could be dropped:** 0001 keyed `agent_lifecycle` and `inventory_link_index` on `(agent, seq)`, which would have treated a rolled-back `agent_start` as a resend. Fixed by migration 0002 (M-046).
 - **§3.4 rule order:** checking "unknown type" before "provisional" would make the provisional list useless. Provisional is checked first (M-045). The contract text is unchanged; the intent is the same.
 
+## Milestone 4: retention (plan 2026-11-30, waiting for the owner's OK)
+
+**Gate (M-031):** on simulator data, partitions are made 7 days ahead and dropped at retention; the summaries match the detail; each health check fires and clears. Backups stay a "before ready to ship" item (M-026). **Requirements:** MS-DAT-02, MS-DAT-03, MS-OPS-05, MS-SEC-08 (audit kept 2 years), MS-SEC-09 (command lines cleared after 30 days), MS-SEC-04 (only `aio_maint` changes partitions), MS-OPS-07 (timers in the repo); Should: MS-OPS-06 (health problems raise alerts).
+
+**Where things stand:** every partitioned table has only `p_start` (before 2026-11-01) and `p_future`, so all data so far sits in `p_future`. `retention_policies` already holds keep days and the method for each table (M-017). The six `daily_host_*` tables exist, but nothing fills them yet. `job_runs` and `job_state` exist. `aio_maint` already has ALTER and DROP on `aio` (grants.sql).
+
+| Step | What | Files | Requirements |
+| --- | --- | --- | --- |
+| 1 | **The partition job.** For each table whose method is `drop_partition`: day partitions `pYYYYMMDD` from today to 7 days ahead (the summaries get month partitions `pYYYYMM`, this month and 2 ahead), made by splitting `p_future` with `REORGANIZE PARTITION`. It reads what exists from `information_schema.PARTITIONS`, so running it again does nothing. A pure planner, unit tested, works out the statements. **The first run** also splits the data already in `p_future` into days: one copy of those rows, small now that the simulated agents are gone. So it runs before any new simulator data is loaded. | `src/Jobs/Partitions.php`, `tools/jobs/partitions.php` | MS-DAT-02 |
+| 2 | **Nightly summaries.** Each `daily_host_*` table for one day is rebuilt whole from the detail: destinations and traffic from `flow_conn_hourly` and `net_flows`; listening ports from `snap_listeners`; processes from `process_events` starts; executables from `executable_sightings` (only from migration 0007 on); inventory changes from `inventory_changes`; `coverage_gap_seconds` from `coverage_gaps`. A day is rebuilt again whenever new detail arrives for it later, for example from an agent that was offline. That is checked by the highest `batch_pk` per day, which is one index read per day. A new table `summary_days` (migration 0009) records what was built and when. | `src/Jobs/Summaries.php`, `tools/jobs/summaries.php`, migration 0009 | MS-DAT-03 |
+| 3 | **Retention.** Partitions older than `keep_days` are dropped, but a detail day is dropped only once its summary is built (the guard). `delete_rows` tables (`audit_log` 2 years, `coverage_gaps`, `agent_lifecycle`, `executables` not seen for 90 days, `inventory_link_index`, `enrollment_failures`) are deleted in batches with progress (M-069). When a day of `process_command_lines` is dropped (30 days), `process_events.has_command_line` is cleared for that day, so the host page shows "cleared after 30 days" and no longer offers a command line that is gone. New policy rows: `flow_conn_hourly` (90 days, with `net_flows`), `job_runs` (90 days), `summary_days`. `bin/retention.php list` and `set <table> <days>` (root, audited), with guards: `audit_log` at least 730 days (MS-SEC-08), command lines at most 30 (MS-SEC-09), summaries at least as long as their detail. `--dry-run` lists what it would drop or delete. Admins see the policies on a read-only page (MS-SEC-07). | `src/Jobs/Retention.php`, `tools/jobs/retention.php`, `bin/retention.php`, `templates/admin-retention.php` | MS-DAT-02, MS-SEC-08, MS-SEC-09 |
+| 4 | **One nightly timer**, `aio-nightly`: summaries, then partitions, then retention, in that order, each with its own `job_runs` row. If a step fails, the rest still run, but retention never drops a day that isn't summarized. It runs at 01:15 UTC *(confirm)*. A new `setup/12-retention.sh` installs it and checks the grants, the timer, the partitions 7 days ahead, a dry run and the job rows. | `setup/templates/aio-nightly.*`, `setup/12-retention.sh`, `docs/setup.md` | MS-OPS-07 |
+| 5 | **Health checks**, every minute (timer `aio-health`). The results go to a `health_checks` table (check, state ok/warn/fail, since, message; migration 0009). A health problem opens an alert in `alerts` under a new rule "Mothership health" (`MS-OPS-06`), and the alert closes when the check clears. Signed-in users see a banner on the fleet page and a Health page; the alerts page itself comes in milestone 7. The checks (thresholds are config defaults, *(confirm)*): see the list below this table. | `src/Health/*`, `tools/jobs/health.php`, `setup/templates/aio-health.*`, `templates/health.php`, `templates/home.php` | MS-OPS-05, MS-OPS-06 |
+| 6 | **Gate tools and run.** `tools/summary-check.php` recomputes every summarized day from the detail and compares it row by row. `tools/health-gate.php` makes each health check fire for real, then undoes it and checks that it clears: a disk threshold set above current use, a stale job row, quarantine rows from the simulator, an ingest stop, a test certificate that expires in 10 days, a flag-file path for the reboot check, and a wrong database credential. | `tools/summary-check.php`, `tools/health-gate.php` | the gate |
+| 7 | *(Optional)* **The MPD-37 trial:** the size of `net_flows` with InnoDB page compression and with a slimmer row, measured on a copy of the simulator data in `aio_test`. Figures only, no change to `aio`. | `tools/size-trial.php` | MPD-37 |
+
+**The health checks (step 5).** Thresholds are config defaults, *(confirm)*:
+- **Disk free:** warn below 20 % free, fail below 10 % (ingest already refuses with 503 at 90 % used, MS-OPS-08).
+- **Database up:** whether the check can connect at all.
+- **Ingest rate:** fail when an agent checked in within 5 minutes but no batch was stored for 15 minutes.
+- **Ingest errors:** warn when more than 5 % of answers in the last 15 minutes weren't 200.
+- **Quarantine:** warn when there are new rows in the last 24 hours.
+- **Last success of each job:** nightly within 26 hours, flow roll-up within 10 minutes, the CRL as now.
+- **Partitions ahead:** warn below 7 days, fail below 2.
+- **Certificates:** warn when one expires within 30 days. This covers the 443 and 8443 server certificates, both CAs and the CRL's next update.
+- **Pending reboot** (`/run/reboot-required`): warn.
+- **Enrichment:** shown as "not built yet" until milestone 6.
+
+**The gate run on the VM** (after the steps are built and tested):
+1. Partitions first: 12, then check that every table has 7 days ahead.
+2. The simulator: 4 agents, `--days=10`, about 25 minutes.
+3. The nightly job, then `summary-check` (every day matches).
+4. Retention at a lowered `keep_days=5` for the detail tables, so that days 6 to 10 drop for real. Then the summaries of those days are still there, and `summary-check` skips them. Then `keep_days` goes back to 90.
+5. `health-gate`: every check fires and clears.
+6. The batched delete of the simulated agents.
+
+**Questions for the owner:**
+1. **The retention part of the gate on `aio`, with `keep_days` lowered to 5 for a few minutes:** this also drops your laptop agent's (`c4523db7-…`) rows older than 5 days. Alternatively, the gate runs on `aio_test` only, which proves less: there the real timer, grants and data aren't used. Recommended: on `aio`.
+2. **`inventory_current` (M-012):** the host page reads a host's latest complete inventory from the `inv_*` tables (90 days). A host that sends no full inventory for 90 days (one switched off for 3 months) would then show none. The job that keeps `inventory_current` was left for "later". Recommended: build it in milestone 6 with the change history, and accept this edge until then. Alternatively, it becomes a step 8 here.
+3. **Step 7 (MPD-37 trial):** in this milestone, or later? Recommended: in this milestone, since it needs only `aio_test`.
+
 ## Milestone 3: enrolment (started 2026-11-23, M-059)
 
 **Gate:** a revoked agent is refused, and a silent agent is flagged. **Build order (M-059):** the signing service, the token CLI and `POST /api/v1/enroll` first, so agent 5c can test enrolment early. Open points: MPD-40, MPD-41, MPD-43, MPD-44 (MPD-42 answered, M-062).
