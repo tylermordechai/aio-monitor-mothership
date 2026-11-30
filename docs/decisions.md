@@ -655,3 +655,19 @@ Proposed in [ingest-api.md](ingest-api.md) and `db/migrations/0001_initial.sql`,
 - **The heartbeat's undeliverable fields use the agent's names exactly** (amends M-063): `queue.undeliverable_records` (lines kept in the agent's `undeliverable` file since install) and `queue.undeliverable_dropped` (lines dropped since install because that file was full). The mothership's proposed `queue.undeliverable_bytes` is never sent. Migration 0008 renames `agents.queue_undeliverable_bytes` to `queue_undeliverable_dropped` (it only ever held test values, so it starts empty); the heartbeat fills it; `undeliverable_dropped` is a loss, so the fleet table adds it to the dropped count and the host page shows it ("dropped, undeliverable file full"); `bin/agent.php show` and `tools/reconcile.php --agent` print both. `gen-table-map.php` learns `CHANGE COLUMN`. The agent also sends `queue.corrupt_frames`, kept in the heartbeat body (ingest-api.md §4).
 - **Config bounds units and the MPD-44 list limits:** the agent will confirm the units (MiB/GiB, as M-065 reads them) and propose the caps for exclusions and redaction rules. They are adopted when they come; until then the M-065 reading and the 500 and 100 defaults *(confirm)* stay.
 - **MPD-45, agreed with the agent:** only a TLS alert that says the certificate is revoked counts as revoked (treated like 403 `agent_revoked`); every other handshake failure is retried normally (ingest-api.md §8.3, v1.2). Nothing changes on the mothership.
+
+### M-075 Milestone 4 plan accepted (retention)
+**Requirements:** MS-DAT-02, MS-DAT-03, MS-OPS-05, MS-OPS-06, MS-SEC-08, MS-SEC-09 · **Status:** Accepted 2026-11-30 (owner)
+- **The plan in status.md goes ahead, in that order, then the gate run.** The nightly time (01:15 UTC) and the health thresholds are accepted as config defaults, still *(confirm)*.
+- **Retention is tested on the live database `aio`,** with the detail kept 5 days for the test. The owner knows this permanently drops the laptop agents' detail older than 5 days. The minimum keep periods still apply during the test (audit log 2 years).
+- **`inventory_current` waits for milestone 6.** Until then, when a host has no full inventory in the kept range, the inventory tab says so: "no inventory received in the last N days; last seen ...", never an empty list.
+- **The MPD-37 size trial is in this milestone:** in `aio_test`, figures only.
+
+### M-076 The partition job and flow_conn_hourly by day (milestone 4 step 1)
+**Requirements:** MS-DAT-02, MS-SEC-04 · **Status:** Built 2026-11-30; waiting for the VM run
+- **What:** `PartitionPlan` (pure, unit tested) works out the partitions from `information_schema.PARTITIONS`; `Partitions` splits them off `p_future`: days to 7 ahead, months (the summaries) to 2 ahead. A run that is repeated does nothing; a missed week is caught up; a table that fails doesn't stop the others; a partitioned table without a policy is reported as a failure.
+- **Names** say what a partition holds: `p20261130`, `p202611`. Bounds are UTC midnights.
+- **The first run** splits the data already in `p_future` into days. Statements wait at most 30 s for a table lock, so a long query can't hold up ingest behind them; the next night tries again.
+- **`flow_conn_hourly` becomes partitioned by day** on `hour` (migration 0009), instead of the plan's row deletes: its primary key already holds `hour`, and a big DELETE on the hard drives is what partitions are for.
+- **`JobRun`** writes one `job_runs` row per run; a run left "running" by a crash is closed as failed.
+- **`gen-table-map.php`** accepts `ALTER TABLE ... PARTITION BY`.

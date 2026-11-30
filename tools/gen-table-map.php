@@ -105,7 +105,7 @@ function alterTable(array &$tables, string $table, string $body, string $file): 
             $new = parseBody($cm[2])['columns'];
             $pos = (int) array_search($cm[1], array_keys($cols), true);
             $tables[$table]['columns'] = array_slice($cols, 0, $pos, true) + $new + array_slice($cols, $pos + 1, null, true);
-        } elseif (!preg_match('/^(ADD (PRIMARY|UNIQUE|KEY|INDEX|CONSTRAINT|FOREIGN|FULLTEXT)\b|DROP (PRIMARY KEY|KEY|INDEX|FOREIGN KEY)\b|ALGORITHM ?=|LOCK ?=)/i', $item)) {
+        } elseif (!preg_match('/^(ADD (PRIMARY|UNIQUE|KEY|INDEX|CONSTRAINT|FOREIGN|FULLTEXT)\b|DROP (PRIMARY KEY|KEY|INDEX|FOREIGN KEY)\b|PARTITION BY\b|ALGORITHM ?=|LOCK ?=)/i', $item)) {
             fwrite(STDERR, "$file: ALTER TABLE $table: \"$item\" isn't handled; teach gen-table-map.php about it first\n");
             exit(1);
         }

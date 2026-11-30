@@ -13,7 +13,7 @@ Where the mothership stands. The spec is [mothership-plan.md](mothership-plan.md
 - **The server is set up:** all of `setup/01` to `08` passed on the VM (Ubuntu Server 26.04.1 LTS, 192.168.0.191), run by the owner over SSH. The web CA is trusted on the owner's PC (thumbprint matched), and `https://192.168.0.191/health.php` loads with no certificate warning. Snapshot `M1-done` taken.
 - **Milestone 5 (dashboard core): signed off** (2026-11-23, M-058): every page under 5 s at 2 servers and 2 laptops with 7.9 days of data (slowest 416 ms). Report below.
 - **Milestone 3 (enrolment): signed off** (2026-11-30, M-074). Report below. After it: the agent's undeliverable names (migration 0008, M-074), done on the VM 2026-11-30 (06, 09, 11).
-- **Next: milestone 4 (retention)** (M-052): plan written, waiting for the owner's OK.
+- **Milestone 4 (retention): building** (plan accepted 2026-11-30, M-075).
 - **VM snapshots: removed** (2026-11-23): the VM runs from one raw disk, `vdisk1-flat.img`, checked identical to the chain. The old files stay in `old-chain/` for a few days (details in the milestone 2 section).
 - **Milestone 3 (enrolment): started** (2026-11-23, M-059). Step 1, the signing service (M-060), is done: `setup/11-enrolment.sh` passed on the VM on 2026-11-24 (18 of 18). Step 2 (token CLI, CA export, M-061) done on the VM on 2026-11-24 (11: 32 of 32). Step 3 (`POST /api/v1/enroll`, M-062) done on the VM on 2026-11-24 (11: 43 of 43). Items 1 to 3 are ready for the agent's enrolment test (M-059). Step 4 (renew, M-064) done on the VM on 2026-11-27 (11: 50 of 50). Step 5 (config, M-065) done on the VM on 2026-11-27 (reported passed). Step 6 (revoke and unrevoke, M-066) done on the VM on 2026-11-27 (reported passed). Step 8 (silent agents flagged, undeliverable count, M-067) done on the VM on 2026-11-27 (reported passed). Contract v1.1 (M-063): the agent's `undeliverable` file. MPD-42 answered (M-062). Open points MPD-40, MPD-41, MPD-43, MPD-44.
 - **Open decisions:** MPD-35 (simulator volume), MPD-37 (disk and retention, pilot capacity), MPD-38 (TOTP, before the pilot), MPD-39 (agent milestone 5d record types).
@@ -25,7 +25,7 @@ Where the mothership stands. The spec is [mothership-plan.md](mothership-plan.md
 | 1 | Server and contract | **Signed off** (2026-11-19). Done 2026-11-18. Contract approved (2026-11-13, M-017); schema approved (2026-11-18, schema gate passed); all 8 setup scripts passed on the VM; dashboard health page loads in the browser with the web CA |
 | 2 | Ingest, simulator, load test | **Signed off** (2026-11-20, M-051). Gate passed: p95 133 ms, 0 lost, 111.3 MB per host per day |
 | 3 | Enrolment | **Signed off** 2026-11-30 (M-074). Gate passed 2026-11-28 (revoked agent refused, silent agent flagged); all 10 steps done on the VM. Report below |
-| 4 | Retention (backups moved to "before ready to ship", M-026) | Not started |
+| 4 | Retention (backups moved to "before ready to ship", M-026) | **Building** (plan accepted 2026-11-30, M-075) |
 | 5 | Dashboard core | **Signed off** 2026-11-23 (M-058); gate passed, slowest page 416 ms |
 | 6 | Dashboard full, enrichment | Not started |
 | 7 | Alerts and pilot | Not started |
@@ -210,7 +210,7 @@ Server: `innodb_flush_log_at_trx_commit = 1`, buffer pool 3,072 MB, binlog off.
 - **Rollback records could be dropped:** 0001 keyed `agent_lifecycle` and `inventory_link_index` on `(agent, seq)`, which would have treated a rolled-back `agent_start` as a resend. Fixed by migration 0002 (M-046).
 - **§3.4 rule order:** checking "unknown type" before "provisional" would make the provisional list useless. Provisional is checked first (M-045). The contract text is unchanged; the intent is the same.
 
-## Milestone 4: retention (plan 2026-11-30, waiting for the owner's OK)
+## Milestone 4: retention (plan accepted 2026-11-30, M-075; building)
 
 **Gate (M-031):** on simulator data, partitions are made 7 days ahead and dropped at retention; the summaries match the detail; each health check fires and clears. Backups stay a "before ready to ship" item (M-026). **Requirements:** MS-DAT-02, MS-DAT-03, MS-OPS-05, MS-SEC-08 (audit kept 2 years), MS-SEC-09 (command lines cleared after 30 days), MS-SEC-04 (only `aio_maint` changes partitions), MS-OPS-07 (timers in the repo); Should: MS-OPS-06 (health problems raise alerts).
 
