@@ -246,6 +246,7 @@ final class App
                 break;
             case 'inventory':
                 $v['inventory'] = $q->latestInventory($hostPk);
+                $v['inventoryMissing'] = $v['inventory'] === null ? $q->inventoryMissing($hostPk, $now) : null;
                 $v['items'] = [];
                 if ($v['inventory'] !== null) {
                     foreach (['apps', 'services', 'tasks', 'startup', 'drivers', 'roles'] as $k) {
@@ -256,6 +257,7 @@ final class App
                 break;
             case 'software':
                 $v['inventory'] = $q->latestInventory($hostPk);
+                $v['inventoryMissing'] = $v['inventory'] === null ? $q->inventoryMissing($hostPk, $now) : null;
                 $v['software'] = $v['inventory'] === null ? null : $q->serverSoftware($hostPk, $v['inventory']);
                 $v['snapshot'] = $q->latestSnapshot($hostPk);
                 $v['owners'] = Labels::portOwners(

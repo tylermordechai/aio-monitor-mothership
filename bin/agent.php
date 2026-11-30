@@ -125,7 +125,7 @@ try {
             // M-072: what the mothership holds, for the agent's own "0 lost" check.
             $t = (new AgentLedger($pdo))->totals((int) $a['id']);
             $n = static fn ($v): string => $v === null ? '-' : number_format((int) $v);
-            echo "\nIngest (from the answers the mothership sent, ingest_batches):\n"
+            echo "\nIngest (from the answers the mothership sent; ingest_batches keeps 30 days):\n"
                 . '  max_seq_held          ' . $n($t['max_seq_held']) . "   (the highest seq stored; the agent's last stored seq should match)\n"
                 . '  requests              ' . $n($t['requests']) . ', ' . $n($t['answered']) . " answered 200\n"
                 . '  lines received        ' . $n($t['lines_received']) . "\n"

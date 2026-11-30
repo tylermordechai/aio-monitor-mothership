@@ -25,7 +25,7 @@ $sections = [
 ];
 ?>
 <?php if ($inv === null) : ?>
-<section class="panel"><h2>Inventory</h2><p class="muted">No complete inventory snapshot from this host yet.</p></section>
+<section class="panel"><h2>Inventory</h2><p class="notice"><?= $e($v['inventoryMissing'] ?? 'No complete inventory snapshot from this host yet.') ?></p></section>
 <?php else : ?>
 <section class="panel">
   <h2>Inventory</h2>

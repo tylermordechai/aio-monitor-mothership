@@ -46,7 +46,7 @@ $ports = static fn (array $p): string => $p === [] ? '-' : implode(', ', $p);
 </section>
 
 <?php if ($sw === null) : ?>
-<section class="panel"><h2>Server software</h2><p class="muted">No complete inventory snapshot from this host yet, so IIS, SQL Server and other server products are not known.</p></section>
+<section class="panel"><h2>Server software</h2><p class="notice"><?= $e($v['inventoryMissing'] ?? 'No complete inventory snapshot from this host yet.') ?> So IIS, SQL Server and other server products are not known.</p></section>
 <?php else : ?>
 <section class="panel">
   <h2>IIS</h2>

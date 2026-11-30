@@ -48,7 +48,8 @@ $unavail = ['process_exited' => 'not read: the process had exited', 'access_deni
             <?php if ($r['cl_redacted'] === true) : ?><br><span class="cert c-likely">redacted by the agent</span><?php elseif ($r['cl_redacted'] === false) : ?><br><span class="cert c-fact">not redacted</span><?php endif; ?>
           <?php elseif ($r['cl_unavailable']) : ?>
             <span class="cert c-unknown"><?= $e($unavail[$r['cl_unavailable']] ?? 'not read: ' . $r['cl_unavailable']) ?></span>
-          <?php else : ?><span class="muted">none stored (never sent, or cleared after 30 days)</span><?php endif; ?>
+          <?php elseif ($r['cl_length'] !== null) : ?><span class="muted">cleared after 30 days (MS-SEC-09)</span>
+          <?php else : ?><span class="muted">none stored</span><?php endif; ?>
         </td>
         <td class="nowrap"><?= $r['exit_time'] ? $e($r['exit_time']) . '<br><span class="muted small">code ' . $e($r['exit_code']) . '</span>' : '<span class="muted">no stop seen</span>' ?></td>
       </tr>

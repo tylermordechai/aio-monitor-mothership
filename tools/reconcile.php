@@ -168,7 +168,8 @@ function realAgent(PDO $pdo, string $agentId, ?string $expect): int
                     . "  when the agent skipped it (after a crash it skips the rest of a reserved range), or when it\n"
                     . "  was a coverage_gap record merged between a gap's first and last (those rows keep only the\n"
                     . "  first and last seq). Executable records stored before migration 0007 have no sighting, so\n"
-                    . "  they show here too (M-073). Compare with the agent's own figures for these seqs.\n";
+                    . "  they show here too (M-073). So do records past their keep period, which retention drops\n"
+                    . "  (bin/retention.php list). Compare with the agent's own figures for these seqs.\n";
             }
         } catch (\RangeException $e) {
             echo $e->getMessage() . "; the seq-by-seq check is skipped\n";

@@ -671,3 +671,22 @@ Proposed in [ingest-api.md](ingest-api.md) and `db/migrations/0001_initial.sql`,
 - **`flow_conn_hourly` becomes partitioned by day** on `hour` (migration 0009), instead of the plan's row deletes: its primary key already holds `hour`, and a big DELETE on the hard drives is what partitions are for.
 - **`JobRun`** writes one `job_runs` row per run; a run left "running" by a crash is closed as failed.
 - **`gen-table-map.php`** accepts `ALTER TABLE ... PARTITION BY`.
+
+### M-077 The daily summaries (milestone 4 step 2)
+**Requirements:** MS-DAT-03, MS-DAT-04 · **Status:** Built 2026-11-30; waiting for the VM run
+- **Rebuilt whole:** one summary table for one finished day, in one transaction, so it always equals a GROUP BY over the detail. `summary_days` keeps the newest batch of each source table it was built from; when a newer batch has brought detail for that day, the day is built again. A day built while a batch was still settling (90 s, as in the roll-up) is built once more.
+- **Flows** come from `flow_conn_hourly`; a day waits until the roll-up has taken every batch with flows of that day. A connection is one D-016 key per day. **Listening ports** include TCP listeners and UDP endpoints, as on the host page (on real hosts short-lived UDP ports may make many rows; to look at with real agents). **Processes** include those already running when the agent started (`starts` 0). **Executables** come from `executable_sightings`, so only from migration 0007 on, and only files with a SHA-256.
+- **Coverage gap seconds** count overlapping gaps once; an open gap runs to the end of the day. A host with a gap and no flows still has a traffic row.
+- **Read without locks** (READ COMMITTED), so ingest never waits for a summary.
+- **`SummaryCheck`** (the gate) works every day out again from the agents' own records, the flow summaries from `net_flows` and not from the roll-up, and compares row by row and column by column.
+
+### M-078 Retention (milestone 4 step 3)
+**Requirements:** MS-DAT-02, MS-SEC-08, MS-SEC-09, M-069 · **Status:** Built 2026-11-30; waiting for the VM run
+- **Detail is dropped only when its summaries are built and up to date.** They are then frozen before the drop (`detail_dropped_at`): late lines for a dropped day can't replace a summary with a smaller one. A day that is held back fails the run, so the health check shows it.
+- **Command lines** have no summary, so nothing holds them back: gone after at most 30 days *(confirm)*. `process_events.has_command_line` is cleared for the same day, and the host page says "cleared after 30 days".
+- **Limits** are checked when a policy is changed and again on every run, whatever the table says: the audit log at least 730 days, command lines at most 30, a summary at least as long as its detail. `bin/retention.php` lists and sets (root, audited).
+- **A shorter period for a test** (`nightly.php --only=retention --keep-days=N --yes-drop-data`) holds for that one run and is stored nowhere, instead of lowering `keep_days` and setting it back: an interrupted test can't leave the nightly run dropping at 5 days. It touches only agent detail kept at most 90 days by the day; never the audit log, the summaries, inventory changes, quarantine, heartbeats or ingest batches.
+- **A wrong clock can't drop everything:** the nightly job stops when the last good run was more than 45 days before this clock (`--clock-ok` after a real outage).
+- **Inventory (M-075):** `hosts.last_inventory_at` keeps each host's last complete inventory time, and `job_state` the day each table is kept from. With no complete inventory in the kept range, the Inventory and Software tabs say "No inventory received in the last N days; last seen ... UTC", N being what is really kept. An inventory whose first day was dropped counts as not kept, since it would look shorter than it was.
+- **One job instead of three files:** `tools/jobs/nightly.php` with `--only`, rather than the plan's three scripts.
+- **Side effect:** `ingest_batches` is kept 30 days, so the totals of `bin/agent.php show` cover 30 days, and seqs older than their table's keep period show as not held in `tools/reconcile.php --agent`. Both say so.

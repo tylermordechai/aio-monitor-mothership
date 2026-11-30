@@ -403,8 +403,10 @@ final class HostQuery
     /**
      * The host's latest complete inventory snapshot: the time between its
      * start and end markers. inventory_current is filled by a later job
-     * (milestone 4), so the items are read from the inv_* tables in that
-     * window. Null when no snapshot has finished yet.
+     * (milestone 6, M-075), so the items are read from the inv_* tables in
+     * that window. Null when no complete one is kept: none finished yet, or
+     * retention has dropped it (or its first day, so it would look shorter
+     * than it was); inventoryMissing() says which.
      *
      * @return ?array{agent_pk: int, snapshot_id: string, start: string, end: string, sources: array<string, mixed>}
      */
@@ -423,6 +425,9 @@ final class HostQuery
             // No start marker kept: go back by the snapshot's own duration.
             $start = gmdate('Y-m-d H:i:s', (int) floor(strtotime((string) $end['ts'] . ' UTC') - ((int) ($end['duration_ms'] ?? 0)) / 1000) - 1);
         }
+        if (strcmp(substr((string) $start, 0, 10), $this->inventoryKeptFrom(time())) < 0) {
+            return null;
+        }
         return [
             'agent_pk' => (int) $end['agent_pk'],
             'snapshot_id' => (string) $end['snapshot_id'],
@@ -430,6 +435,32 @@ final class HostQuery
             'end' => (string) $end['ts'],
             'sources' => is_string($end['sources']) ? (json_decode($end['sources'], true) ?: []) : [],
         ];
+    }
+
+    /**
+     * Why there is no inventory to show, as a sentence (M-075): never an empty
+     * list that looks like "nothing installed".
+     */
+    public function inventoryMissing(int $hostPk, int $now): string
+    {
+        $s = $this->pdo->prepare("SELECT last_inventory_at, (SELECT MAX(ts) FROM inventory_snapshots WHERE host_pk = h.id AND event = 'end') AS kept FROM hosts h WHERE h.id = ?");
+        $s->execute([$hostPk]);
+        $r = $s->fetch();
+        $last = is_array($r) ? max((string) ($r['last_inventory_at'] ?? ''), (string) ($r['kept'] ?? '')) : '';
+        if ($last === '') {
+            return 'No complete inventory snapshot from this host yet.';
+        }
+        $days = (int) round((strtotime(gmdate('Y-m-d', $now) . ' UTC') - strtotime($this->inventoryKeptFrom($now) . ' UTC')) / 86_400);
+        return sprintf('No inventory received in the last %d %s; last seen %s UTC.', $days, $days === 1 ? 'day' : 'days', substr($last, 0, 16));
+    }
+
+    /** The first day inventory is kept for: the policy, or later when retention has dropped more. */
+    private function inventoryKeptFrom(int $now): string
+    {
+        $keep = $this->pdo->query("SELECT keep_days FROM retention_policies WHERE table_name = 'inventory_snapshots'")->fetchColumn();
+        $from = gmdate('Y-m-d', $now - 86_400 * (is_numeric($keep) ? (int) $keep : 90));
+        $dropped = $this->pdo->query("SELECT value FROM job_state WHERE name = 'retention.kept_from.inventory_snapshots'")->fetchColumn();
+        return is_string($dropped) ? max($from, $dropped) : $from;
     }
 
     /**

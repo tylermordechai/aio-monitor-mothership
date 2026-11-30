@@ -17,8 +17,13 @@ final class PartitionPlan
 {
     public const FUTURE = 'p_future';
 
-    /** A limit on one run, against a clock that is badly wrong. */
-    private const MAX_NEW = 400;
+    /**
+     * The first run on a fresh or long-stopped server: what is older than this
+     * shares one partition, so it doesn't make hundreds of empty ones.
+     */
+    private const BACK = ['day' => 95, 'month' => 26];
+
+    private const MAX_AHEAD = 400;
 
     /**
      * Reads information_schema.PARTITIONS.PARTITION_DESCRIPTION: a quoted date
@@ -57,13 +62,15 @@ final class PartitionPlan
             throw new \RuntimeException("a table partitioned by month with the bound $lower");
         }
         $out = [];
+        $oldest = self::add($unit, $start, -self::BACK[$unit]);
+        if (strcmp($lower, $oldest) < 0) {
+            $out[] = ['name' => self::name($unit, self::add($unit, $oldest, -1)), 'bound' => $oldest];
+            $lower = $oldest;
+        }
         while (strcmp($lower, $end) < 0) {
             $next = self::add($unit, $lower, 1);
             $out[] = ['name' => self::name($unit, $lower), 'bound' => $next];
             $lower = $next;
-            if (count($out) > self::MAX_NEW) {
-                throw new \RuntimeException('more than ' . self::MAX_NEW . " partitions to make, up to $end; is the clock right?");
-            }
         }
         return $out;
     }
@@ -79,7 +86,7 @@ final class PartitionPlan
         $n = -1;
         if ($highest !== null) {
             $b = self::floor($unit, $today);
-            while (strcmp($b, $highest) < 0 && $n < self::MAX_NEW) {
+            while (strcmp($b, $highest) < 0 && $n < self::MAX_AHEAD) {
                 $b = self::add($unit, $b, 1);
                 $n++;
             }

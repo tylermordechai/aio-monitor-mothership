@@ -60,10 +60,14 @@ final class PartitionPlanTest extends TestCase
         self::assertSame(1, PartitionPlan::ahead($have, 'month', '2026-12-31'));
     }
 
-    public function testAWrongClockStops(): void
+    public function testALongStoppedServerGetsAboutAHundredDaysNotThousands(): void
     {
-        $this->expectExceptionMessage('clock');
-        PartitionPlan::toCreate(self::FRESH, 'day', '2036-01-01', 7);
+        $new = PartitionPlan::toCreate(self::FRESH, 'day', '2028-06-01', 7);
+        self::assertSame(['name' => 'p20280226', 'bound' => '2028-02-27'], $new[0], 'everything older shares one');
+        self::assertSame(['name' => 'p20280227', 'bound' => '2028-02-28'], $new[1]);
+        self::assertSame(['name' => 'p20280608', 'bound' => '2028-06-09'], $new[count($new) - 1]);
+        self::assertCount(104, $new);
+        self::assertSame('p202604', PartitionPlan::toCreate([['name' => 'p_start', 'bound' => '2020-01-01'], self::FRESH[1]], 'month', '2028-07-15', 2)[0]['name']);
     }
 
     public function testNoFuturePartitionStops(): void
