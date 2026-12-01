@@ -242,6 +242,14 @@ Server: `innodb_flush_log_at_trx_commit = 1`, buffer pool 3,072 MB, binlog off.
 
 **The gate run so far (2026-11-30, output pasted; the first command, creating the agents, was not pasted):** simulator 4 agents, 2 laptops, 10 days: 6,772 requests, all 200, 7,385,164 lines acknowledged, 0 unsent, 0 mismatches, about 7,330 lines per s, p95 878 ms (catch-up batches of about 1,090 lines, not the MS-ING-10 gate figure). Roll-up caught up to batch 21774 (final `done: 0` not shown, but the nightly job had no day waiting). Nightly: 60 summary days built, 6,052 rows, 9.2 s, 0 waiting, 0 failed; 0 partitions to make; retention dropped 0. `summary-check`: **PASS**, 60 summary days, 6,052 rows, 239 s, 0 differ, 0 missing. Retention dry run with 5 days: 25 partitions (`p_start` to `p20261124`) in each of 23 tables, 575 in all, 0 held. Next: a read-only count of real agents' rows in those partitions, then the drop, the second summary check, `health-gate` and `size-trial`.
 
+**The gate run, rest (2026-11-30, output pasted):**
+- **Real agents' rows before the drop:** 0 in all 23 tables before 2026-11-25 (read-only count, 21:48 UTC).
+- **Retention with 5 days (real drop):** 575 partitions dropped in 65 s (23 tables, `p_start` to `p20261124`), held 0, failed 0.
+- **`summary-check` after it: PASS.** 35 summary days, 5,222 rows, 135 s, 0 differ, 0 missing, 25 frozen (5 summaries × 5 days; `daily_host_inventory_changes` has none, since `inventory_changes` is not in the test drop. The instructions said 30 would be frozen, which was wrong).
+- **`health-gate`: PASS, 28 of 28**; with the normal settings every check is ok, enrichment na. Its alerts (numbers 1 to 19, closed) stay in `alerts`. Disk, job ages, partitions ahead, certificates and CRL were fired with settings of that run; the fail levels of disk, partitions and certificates only in unit tests.
+- **`size-trial`, first run, not final (M-080):** now 643 bytes per row; `COMPRESSED` 8 KB 50 %; slimmer row 80 %; slimmer row `COMPRESSED` 41 %; slimmer row with page compression 20 %. Page compression of today's row showed 100 %, which isn't believable, and the sample may include real hosts' rows; the tool is fixed, to be run again.
+- **Not seen yet:** the nightly timer running by itself (first at 01:15 UTC on 2026-12-01), and the Health and Retention pages in the browser.
+
 **The gate run on the VM** (after the steps are built and tested):
 1. Partitions first: 12, then check that every table has 7 days ahead.
 2. The simulator: 4 agents, `--days=10`, about 25 minutes.

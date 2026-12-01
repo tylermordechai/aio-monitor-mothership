@@ -2,9 +2,10 @@
 
 /**
  * MPD-37 trial (milestone 4 step 7, M-075): how big net_flows would be
- * compressed, or with a slimmer row. Figures only: it copies rows from aio
- * (read only) into tables in aio_test, measures them, and drops them. Nothing
- * in aio changes.
+ * compressed, or with a slimmer row. Figures only: it copies simulated hosts'
+ * rows from aio (read only) into tables in aio_test, measures them, and drops
+ * them. Nothing in aio changes. Real hosts' rows are never copied. Needs
+ * simulated agents with data (tools/dev-agents.php, tools/simulator).
  *
  *   sudo php tools/size-trial.php [--rows=300000]     # about 5 to 15 minutes
  *
@@ -57,8 +58,13 @@ foreach (TableMap::columns('net_flows') as $c => $d) {
 }
 $list = implode(', ', $cols);
 echo "copying $want rows of net_flows from aio to aio_test:\n";
+$agents = $src->query("SELECT a.id, h.hostname FROM agents a JOIN hosts h ON h.id = a.host_pk JOIN host_groups g ON g.id = h.group_id WHERE g.name = 'simulator' ORDER BY a.id")->fetchAll(PDO::FETCH_KEY_PAIR);
+if ($agents === []) {
+    fwrite(STDERR, "no simulated agent; run tools/dev-agents.php create and the simulator first\n");
+    exit(1);
+}
 $src->setAttribute(\Pdo\Mysql::ATTR_USE_BUFFERED_QUERY, false);
-$q = $src->query("SELECT $list FROM net_flows ORDER BY agent_pk, seq LIMIT $want");
+$each = (int) ceil($want / count($agents));
 $n = 0;
 $t0 = $said = microtime(true);
 $row = '(' . implode(', ', array_fill(0, count($cols), '?')) . ')';
@@ -74,24 +80,30 @@ $flush = static function () use (&$buf, $dst, $list, $row): void {
     $buf = [];
 };
 $dst->beginTransaction();
-while (($r = $q->fetch(PDO::FETCH_NUM)) !== false) {
-    $buf[] = $r;
-    $n++;
-    if (count($buf) === 500) {
-        $flush();
-    }
-    if ($n % 20_000 === 0) {
-        $dst->commit();
-        $dst->beginTransaction();
-        if (microtime(true) - $said >= 5) {
-            $said = microtime(true);
-            printf("  %s rows (%.0f s)\n", number_format($n), $said - $t0);
+foreach ($agents as $agentPk => $hostname) {
+    $q = $src->query("SELECT $list FROM net_flows WHERE agent_pk = " . (int) $agentPk . " ORDER BY seq LIMIT $each");
+    $of = 0;
+    while (($r = $q->fetch(PDO::FETCH_NUM)) !== false) {
+        $buf[] = $r;
+        $n++;
+        $of++;
+        if (count($buf) === 500) {
+            $flush();
+        }
+        if ($n % 20_000 === 0) {
+            $dst->commit();
+            $dst->beginTransaction();
+            if (microtime(true) - $said >= 5) {
+                $said = microtime(true);
+                printf("  %s rows (%.0f s)\n", number_format($n), $said - $t0);
+            }
         }
     }
+    $q->closeCursor();
+    printf("  %s: %s rows\n", $hostname, number_format($of));
 }
 $flush();
 $dst->commit();
-$q->closeCursor();
 if ($n < 1000) {
     fwrite(STDERR, "only $n rows in net_flows; load simulator data first\n");
     exit(1);
@@ -121,22 +133,28 @@ $speed = static function (string $t, string $group) use ($dst, $host): float {
     return 1000 * $best;
 };
 $results = [];
-$step = static function (string $label, string $t, callable $make, string $group) use (&$results, $size, $speed, $dst): void {
+// How many pages InnoDB has page-compressed so far: 0 more for a table that asked for it means it did nothing.
+$compressed = static fn (): int => (int) ($dst->query("SHOW GLOBAL STATUS LIKE 'Innodb_num_pages_page_compressed'")->fetch(PDO::FETCH_NUM)[1] ?? -1);
+$step = static function (string $label, string $t, callable $make, string $group) use (&$results, $size, $speed, $compressed, $dst): void {
     echo "$label ...\n";
     $a = microtime(true);
+    $c0 = $compressed();
     try {
         $make();
         $sec = microtime(true) - $a;
         $dst->query("ANALYZE TABLE `$t`")->fetchAll();
         $results[$label] = $size($t) + ['seconds' => $sec, 'ms' => $speed($t, $group)];
+        $results[$label]['pages'] = $compressed() - $c0;
     } catch (\Throwable $e) {
         echo '  not possible here: ' . $e->getMessage() . "\n";
     }
 };
 $copy = static function (string $t, string $options) use ($dst, $list): \Closure {
     return static function () use ($t, $options, $dst, $list): void {
-        $dst->exec("CREATE TABLE `$t` LIKE trial_now");
-        $dst->exec("ALTER TABLE `$t` $options");
+        // The option goes in the CREATE: a first version set it with ALTER on a
+        // copy, and page compression then showed no effect at all (M-080).
+        $now = (string) $dst->query('SHOW CREATE TABLE trial_now')->fetch(PDO::FETCH_NUM)[1];
+        $dst->exec(str_replace('CREATE TABLE `trial_now`', "CREATE TABLE `$t`", $now) . " $options");
         $dst->exec("INSERT INTO `$t` ($list) SELECT $list FROM trial_now");
     };
 };
@@ -188,10 +206,10 @@ foreach (['trial_slim_page' => ['slimmer row, page compression', 'PAGE_COMPRESSE
 $textSize = $size('trial_text');
 
 $base = $results['now (as in aio)']['per_row'] ?? 0;
-printf("\n%-34s %10s %10s %10s %8s %10s %9s\n", 'net_flows, ' . number_format($n) . ' rows', 'on disk MB', 'length MB', 'bytes/row', 'of now', 'copy s', 'query ms');
+printf("\n%-34s %10s %10s %10s %8s %10s %9s %12s\n", 'net_flows, ' . number_format($n) . ' rows', 'on disk MB', 'length MB', 'bytes/row', 'of now', 'copy s', 'query ms', 'pages compr.');
 foreach ($results as $label => $r) {
-    printf("%-34s %10.1f %10.1f %10.0f %7.0f%% %10.1f %9.0f\n", $label, $r['alloc'] / 1e6, $r['len'] / 1e6, $r['per_row'], $base > 0 ? 100 * $r['per_row'] / $base : 0, $r['seconds'], $r['ms']);
+    printf("%-34s %10.1f %10.1f %10.0f %7.0f%% %10.1f %9.0f %12s\n", $label, $r['alloc'] / 1e6, $r['len'] / 1e6, $r['per_row'], $base > 0 ? 100 * $r['per_row'] / $base : 0, $r['seconds'], $r['ms'], number_format($r['pages']));
 }
 printf("the texts of the slimmer row: %.1f MB, %s texts (not in its figures; shared by all rows)\n", $textSize['alloc'] / 1e6, number_format((int) $dst->query('SELECT COUNT(*) FROM trial_text')->fetchColumn()));
-echo "Simulator data repeats more than real hosts do, so real savings will be smaller. Copy s is the whole copy into that table, warm cache.\n";
+echo "Simulator data repeats more than real hosts do, so real savings will be smaller. Copy s is the whole copy into that table. Both times are with a warm cache, so they say little about the hard disks.\n";
 echo "Nothing changed in aio; the trial tables are dropped.\n";

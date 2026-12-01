@@ -700,3 +700,8 @@ Proposed in [ingest-api.md](ingest-api.md) and `db/migrations/0001_initial.sql`,
 - **Small differences from the plan:** the ingest-rate check counts only agents with 5 heartbeats in the 15 minutes, so one that has just started isn't a false alarm; the error check needs at least 20 requests; the CRL has its own check with its own 7-day warning (M-068), since it's only valid 30 days.
 - **The Retention page** (admins, read only) shows the keep periods, from when data is kept, and the latest nightly runs (MS-SEC-07).
 - **Gate tools:** `tools/summary-check.php`; `tools/health-gate.php` (on the live database, with a simulated agent; what can't be made for real, such as a full disk, is made with a setting for that run; its rows are marked and removed); `tools/size-trial.php` for MPD-37 (`aio_test`, figures only).
+
+### M-080 The size trial: what its first run got wrong
+**Requirements:** MS-DAT-06 · **Status:** Fixed 2026-11-30; waiting for a second run
+- **Page compression showed no saving (100 %)** on today's row but 20 % on the slimmer row. The difference in the tool: today's row got the option by `ALTER` on a copied table, the slimmer row in its `CREATE`. Probably the `ALTER` didn't take effect; not verified. Now both use `CREATE`, and the tool prints how many pages InnoDB compressed, so a run where it does nothing shows it.
+- **The sample** was the first 300,000 rows by agent, so possibly real hosts' rows, although the tool said simulator data. The rows were in `aio_test` only during the run and were then dropped. Now it takes simulated hosts only, the same number each, and lists them.
